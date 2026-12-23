@@ -20,7 +20,7 @@ import { clampGeometry } from '../desktop/geometry';
 import { rememberAppearance } from './appearance-memory';
 
 /** Desktop icons, in order: familiar things first, then what makes Linux worth exploring. */
-const DESKTOP_APPS = ['files', 'browser', 'terminal', 'learn-linux', 'play'];
+const DESKTOP_APPS = ['files', 'browser', 'from-windows', 'terminal', 'learn-linux', 'play'];
 
 /** Below this width every window fills the screen, so tiling and dragging are off. */
 const NARROW = 720;

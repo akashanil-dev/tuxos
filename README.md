@@ -28,6 +28,8 @@ This branch contains the continuation release candidate. Local validation is rec
 - **Software practice.** apt/dpkg and Software share dependency resolution, prompts, package locks and installed
   programs. Separate Fedora/dnf and Arch/pacman exercises teach family differences without mixing package state.
   These teaching packages and commands are bounded simulations.
+- **Coming from Windows?** Look up what happens to your programs and games, see where familiar things live, check
+  your computer, then choose a distribution.
 - **Everyday apps.** A web browser, photos, music, a calculator and small office editors, with windows that snap and
   resize from every edge, and working volume, network, battery and calendar popups.
 - **Plugins and widgets.** Review permissions, install/update/disable/export packages, and use the bundled apps,
