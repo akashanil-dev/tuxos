@@ -23,6 +23,11 @@ export const views: Record<string, () => Promise<ViewModule>> = {
   'learn-docker': () => import('@tuxos/module-learn-docker/view'),
   'chmod-arcade': () => import('@tuxos/module-chmod-arcade/view'),
   settings: () => import('@tuxos/module-settings/view'),
+  browser: () => import('@tuxos/module-everyday/browser'),
+  photos: () => import('@tuxos/module-everyday/photos'),
+  music: () => import('@tuxos/module-everyday/music'),
+  calculator: () => import('@tuxos/module-everyday/calculator'),
+  office: () => import('@tuxos/module-everyday/office'),
   plugins: () => import('./plugins/PluginManager'),
   'package-practice': () => import('./software/PackagePractice'),
   software: () => import('./software/SoftwareShop'),
@@ -67,7 +72,7 @@ export function preloadView(appId: string): Promise<void> {
 }
 
 /** Apps newcomers open first, fetched one at a time while the desktop is idle. */
-const COMMON = ['files', 'terminal', 'software', 'settings', 'play', 'learn-linux', 'learn-adventure'];
+const COMMON = ['files', 'terminal', 'browser', 'software', 'settings', 'play', 'learn-linux', 'photos', 'music', 'calculator', 'office', 'learn-adventure'];
 export function preloadCommonViews(): () => void {
   let active = true;
   const idle = (run: () => void) => {

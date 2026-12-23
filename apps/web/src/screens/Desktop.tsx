@@ -19,6 +19,9 @@ import { TutorPanel } from '../tutor/TutorPanel';
 import { clampGeometry } from '../desktop/geometry';
 import { rememberAppearance } from './appearance-memory';
 
+/** Desktop icons, in order: familiar things first, then what makes Linux worth exploring. */
+const DESKTOP_APPS = ['files', 'browser', 'terminal', 'learn-linux', 'play'];
+
 /** Below this width every window fills the screen, so tiling and dragging are off. */
 const NARROW = 720;
 
@@ -164,7 +167,7 @@ export function Desktop({ system, tutor, onPower, onAchievements, verifySudo = n
     }
   }, [system, loaded, viewport.width, viewport.height, environment.insets.top, environment.insets.bottom, session.windows]);
   useEffect(() => { if (!welcome) return; const timer = setTimeout(() => setWelcome(null), 8000); return () => clearTimeout(timer); }, [welcome]);
-  const primaryApps = apps.filter(app => ['terminal', 'files', 'learn-linux', 'play'].includes(app.id));
+  const primaryApps = DESKTOP_APPS.flatMap(id => apps.filter(app => app.id === id));
   if (!loaded) return <main className="splash splash-gnome" />;
 
   const { Shell } = environment;

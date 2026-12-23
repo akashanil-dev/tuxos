@@ -49,6 +49,8 @@ export interface AppContribution {
   title: string;
   icon: string;
   description?: string;
+  /** Other words people search for, such as the name of a similar program elsewhere. */
+  keywords?: string;
   /** Where launchers file it, like a .desktop file's Categories: e.g. "System", "Education", "Games". */
   category?: string;
   defaultGeometry?: { width: number; height: number };

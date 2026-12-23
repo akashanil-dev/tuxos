@@ -1,4 +1,5 @@
 import { manifest as runnerManifest } from '@tuxos/module-know-your-distro/manifest';
+import { manifest as everydayManifest } from '@tuxos/module-everyday/manifest';
 import { manifest as guideManifest } from '@tuxos/module-try-linux/manifest';
 import { manifest as adventureManifest } from '@tuxos/module-learn-adventure/manifest';
 import { manifest as explorationManifest } from '@tuxos/module-exploration/manifest';
@@ -83,6 +84,7 @@ const system = createLocalSystem({
     { manifest: terminalManifest, load: () => import('@tuxos/module-terminal').then((module) => module.terminal) },
     { manifest: pluginManagerModule.manifest, load: async () => pluginManagerModule },
     { manifest: filesManifest, load: () => import('@tuxos/module-files').then((module) => module.files) },
+    { manifest: everydayManifest, load: () => import('@tuxos/module-everyday').then(m => m.everyday) },
     { manifest: editorManifest, load: () => import('@tuxos/module-editor').then((module) => module.editor) },
     {
       manifest: learnLinuxManifest,

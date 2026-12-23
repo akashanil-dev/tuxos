@@ -27,7 +27,9 @@ This branch contains the continuation release candidate. Local validation is rec
   the teaching nano/Vim interfaces preserve unsaved-work guards. Normal clipboard behavior is available.
 - **Software practice.** apt/dpkg and Software share dependency resolution, prompts, package locks and installed
   programs. Separate Fedora/dnf and Arch/pacman exercises teach family differences without mixing package state.
-  All packages and commands are bounded simulations, not real downloads or host programs.
+  These teaching packages and commands are bounded simulations.
+- **Everyday apps.** A web browser, photos, music, a calculator and small office editors, with windows that snap and
+  resize from every edge, and working volume, network, battery and calendar popups.
 - **Plugins and widgets.** Review permissions, install/update/disable/export packages, and use the bundled apps,
   widgets and Theme Studio. Plugins retain restricted iframes and approved private storage. Imported native
   backups leave plugins disabled until their permissions are reviewed again. See [the plugin manual](docs/plugins.md).

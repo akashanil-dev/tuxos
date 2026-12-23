@@ -105,3 +105,9 @@
   .shop-grid { grid-template-columns: minmax(0,1fr); }
   .shop-heading > span { display: none; }
 }
+
+.shop-everyday h2 { font-size:18px; }
+.shop-everyday > div { display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:10px; margin-bottom:22px; }
+.shop-everyday button { display:flex; align-items:center; gap:12px; padding:11px; border:1px solid var(--line); border-radius:var(--radius); background:var(--card); color:inherit; font:inherit; text-align:left; cursor:pointer; }
+.shop-everyday button:hover { border-color:var(--accent); }
+.shop-everyday .app-icon { width:36px; height:36px; flex-shrink:0; } .shop-everyday small { display:block; color:var(--muted); }

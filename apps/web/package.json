@@ -13,6 +13,7 @@
     "@tuxos/module-apt": "*",
     "@tuxos/module-chmod-arcade": "*",
     "@tuxos/module-editor": "*",
+    "@tuxos/module-everyday": "*",
     "@tuxos/module-files": "*",
     "@tuxos/module-learn-docker": "*",
     "@tuxos/module-learn-linux": "*",

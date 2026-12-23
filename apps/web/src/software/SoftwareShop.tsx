@@ -4,6 +4,15 @@ import { RECIPES, SOFTWARE, changePackage, readInstalled } from './packages';
 import { AppIcon } from '../desktop/AppIcon';
 import './software.css';
 
+/** Desktop apps that are already part of TuxOS. */
+const EVERYDAY = [
+  { id: 'browser', title: 'Web Browser', text: 'Read Wikipedia and open websites.', words: 'firefox chrome internet' },
+  { id: 'office', title: 'Office', text: 'Write documents and fill in spreadsheets.', words: 'libreoffice word excel' },
+  { id: 'photos', title: 'Photos', text: 'Look at pictures and change your wallpaper.', words: 'gimp image' },
+  { id: 'music', title: 'Music Player', text: 'Play a few tunes.', words: 'vlc spotify audio' },
+  { id: 'calculator', title: 'Calculator', text: 'Quick sums.', words: 'math' },
+];
+
 export default function SoftwareShop({ system }: AppViewProps) {
   const [have, setHave] = useState(new Set<string>());
   const [query, setQuery] = useState('');
@@ -37,6 +46,7 @@ export default function SoftwareShop({ system }: AppViewProps) {
     const result = await system.openApp(id, args);
     if (!result.ok) setError(result.error.message);
   };
+  const everyday = EVERYDAY.filter(app => `${app.title} ${app.text} ${app.words}`.toLowerCase().includes(query.toLowerCase().trim()));
   const visible = SOFTWARE.filter(pkg => {
     const recipe = RECIPES[pkg.name];
     return (category !== 'Installed' || have.has(pkg.name)) && (['Explore', 'Installed'].includes(category) || recipe?.category === category)
@@ -52,6 +62,7 @@ export default function SoftwareShop({ system }: AppViewProps) {
       {category === 'Explore' && !query && <section className="shop-hero"><div><span className="shop-eyebrow">Featured collection</span><h1>Discover something new</h1><p>Fun terminal tools and useful applications.<br />Install a favourite and try your first command.</p><span className="shop-hero-tag">Free software · Ready to explore</span></div><AppIcon name="software" /></section>}
       <div className="shop-notices" aria-live="polite">{notice && <p role="status">{notice}</p>}{error && <p role="alert">{error} {error.includes('saving failed') && <button onClick={() => void system.flush().then(() => { setError(''); setNotice('Changes saved.'); }).catch(cause => setError(String(cause)))}>Retry saving</button>}</p>}</div>
       {['Explore', 'Learn & explore'].includes(category) && (!query || 'learn linux filesystem folders configuration'.includes(query.toLowerCase().trim())) && <article className="shop-card" aria-label="Learn Linux Filesystem"><div className="shop-card-body"><div className="shop-badges"><span>Built-in learning app</span><span className="shop-installed">✓ Ready to use</span></div><h3>Learn Linux Filesystem</h3><p>Meet the folders under /, read important files and try six safe configuration exercises.</p><button className="shop-primary" onClick={() => void open('learn-filesystem')}>Open filesystem guide ↗</button></div></article>}
+      {['Explore', 'Everyday tools'].includes(category) && everyday.length > 0 && <section className="shop-everyday" aria-label="Desktop apps"><h2>Desktop apps</h2><div>{everyday.map(app => <button key={app.id} onClick={() => void open(app.id)}><AppIcon name={app.id} /><span><strong>{app.title}</strong><small>{app.text}</small></span></button>)}</div></section>}
       <div className="shop-heading"><div><h2>{category === 'Installed' ? 'Ready when you are' : 'Find your next favourite'}</h2><p>Terminal tools · Shared with apt</p></div><span>{visible.length} programs</span></div>
       {loading ? <p role="status">Reading installed software…</p> : <div className="shop-grid">{visible.map(pkg => {
         const recipe = RECIPES[pkg.name] ?? { title: pkg.summary, description: pkg.description, category: 'Everyday tools', command: pkg.commands[0]!, preview: `$ ${pkg.commands[0]}`, color: 'blue' };

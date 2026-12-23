@@ -1,0 +1,21 @@
+{
+  "name": "@tuxos/module-everyday",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./manifest": "./src/manifest.ts",
+    "./browser": "./src/browser.tsx",
+    "./photos": "./src/photos.tsx",
+    "./music": "./src/music.tsx",
+    "./calculator": "./src/calculator.tsx",
+    "./office": "./src/office.tsx"
+  },
+  "dependencies": {
+    "@tuxos/appearance": "*",
+    "@tuxos/sdk": "*",
+    "@tuxos/system": "*",
+    "react": "^19.1.0"
+  }
+}

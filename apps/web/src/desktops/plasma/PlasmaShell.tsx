@@ -12,7 +12,7 @@ import { KRunner } from './KRunner';
 import './plasma.css';
 
 /** Apps pinned to the task manager, as Plasma pins a few by default. */
-const PINNED = ['terminal', 'files', 'learn-linux'];
+const PINNED = ['files', 'browser', 'terminal', 'learn-linux'];
 
 /** KDE Plasma's panel: launcher, task manager, system tray, clock and Peek at Desktop. */
 export function PlasmaShell(props: ShellProps) {

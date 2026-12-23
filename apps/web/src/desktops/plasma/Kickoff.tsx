@@ -4,7 +4,7 @@ import { Tux } from '../../desktop/Tux';
 import { Icon } from '../shared/Icons';
 import type { App, ShellProps } from '../types';
 
-const FAVORITES = ['terminal', 'files', 'learn-linux', 'settings'];
+const FAVORITES = ['files', 'browser', 'terminal', 'learn-linux', 'office', 'settings'];
 
 /** Plasma's Kickoff launcher: favourites and categories on the left, apps on the right, search on top. */
 export function Kickoff({ apps, user, open, power, onClose }: ShellProps & { onClose(): void }) {
@@ -86,7 +86,9 @@ export function searchApps(apps: App[], query: string): App[] {
   const score = (app: App) => {
     if (app.title.toLowerCase().startsWith(needle) || app.id.startsWith(needle)) return 0;
     if (app.title.toLowerCase().includes(needle)) return 1;
-    return `${app.description ?? ''} ${app.category ?? ''}`.toLowerCase().includes(needle) ? 2 : 3;
+    // Names of similar programs ("word", "photoshop") match whole words from their start, and rank before descriptions.
+    if (needle && ` ${app.keywords ?? ''}`.toLowerCase().includes(` ${needle}`)) return 2;
+    return `${app.description ?? ''} ${app.category ?? ''}`.toLowerCase().includes(needle) ? 3 : 4;
   };
-  return apps.filter((app) => score(app) < 3).sort((a, b) => score(a) - score(b));
+  return apps.filter((app) => score(app) < 4).sort((a, b) => score(a) - score(b));
 }
