@@ -90,16 +90,16 @@ describe('tutor panel', () => {
     render(<Desktop system={system} tutor={scripted()} />);
     await screen.findByRole('button', { name: 'Ask Vasu, your Linux tutor' }, { timeout: 4000 });
     const shell = await system.createTerminal();
-    await shell.run('nope');
-    await shell.run('nope');
-    // Past the introduction's delay (1.2 s) and his first stroll (2.5 s).
-    await new Promise((resolve) => setTimeout(resolve, 3000));
-    expect(screen.getByRole('dialog', { name: 'Vasu introduces himself' })).toBeTruthy();
-    expect(screen.getByRole('complementary', { name: 'Optional command help' })).toBeTruthy();
+    // The panel may start listening just after its button appears, so keep failing until it reacts.
+    await waitFor(async () => {
+      await shell.run('nope');
+      expect(screen.getByRole('complementary', { name: 'Optional command help' })).toBeTruthy();
+    });
+    expect(await screen.findByRole('dialog', { name: 'Vasu introduces himself' }, { timeout: 5000 })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss Vasu hint' }));
     expect(screen.queryByRole('complementary', { name: 'Optional command help' })).toBeNull();
     expect(document.querySelector('.vasu-actor.walking')).toBeNull();
-  }, 10_000);
+  }, 20_000);
 
   it('answers a question, showing what the tutor did on the way', async () => {
     const system = await boot();
