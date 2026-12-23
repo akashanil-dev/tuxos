@@ -17,6 +17,8 @@ export interface WindowActions {
   setTitle(title: string): void;
   editFile?: ShellIO['editFile'];
   runningChanged?(running: boolean): void;
+  /** A command ended on its own or was interrupted. */
+  finished?(line: string, result: { stderr: string; code: number }): void;
 }
 
 const EXIT = /^\s*(?:exit|logout)(\s+\d+)?\s*$/;
@@ -149,6 +151,7 @@ export class TerminalController {
         if (!streamed) this.screen.write(toTerminal(paint(result.stdout) + paint(result.stderr, true)));
         if (result.feedback) this.screen.write(formatFeedback(result.feedback, this.screen.cols));
         else if (lessonHelp) this.screen.write('\r\n');
+        this.window.finished?.(line, result);
       }
     } catch (error) {
       write(`Terminal: ${error instanceof Error ? error.message : String(error)}\n`);

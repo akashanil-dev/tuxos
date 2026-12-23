@@ -64,3 +64,21 @@
 .teaching-editor button, .teaching-editor input { background:#212d3b; color:#e6edf3; border:1px solid #617487; padding:7px 10px; border-radius:4px; font:inherit; }
 .teaching-editor button { min-height:36px; cursor:pointer; }
 .teaching-editor label { display:flex; align-items:center; gap:8px; }
+
+.terminal-bar { position:relative; display:flex; align-items:center; justify-content:space-between; gap:8px; padding:3px 6px 3px 12px; background:#161b22; color:#9aa7b4; border-bottom:1px solid #30363d; font-size:12px; }
+.terminal-bar button { background:none; border:0; border-radius:4px; color:#e6edf3; font:inherit; cursor:pointer; }
+.terminal-bar>button { padding:5px 9px; }
+.terminal-bar button:hover, .terminal-bar [aria-expanded=true] { background:#30363d; }
+.terminal-bar button:focus-visible, .terminal-offer button:focus-visible { outline:2px solid #79c0ff; outline-offset:-2px; }
+.terminal-menu { position:absolute; top:100%; right:6px; z-index:5; width:min(300px,calc(100% - 12px)); padding:5px; background:#161b22; border:1px solid #30363d; border-radius:6px; box-shadow:0 8px 24px #000a; }
+.terminal-menu button { display:block; width:100%; padding:8px 10px; text-align:left; }
+.terminal-menu strong, .terminal-menu small { display:block; }
+.terminal-menu small { margin-top:2px; color:#9aa7b4; font-size:12px; line-height:1.4; }
+.terminal-offer { display:flex; align-items:center; gap:8px; padding:7px 8px 7px 12px; background:#172536; color:#e6edf3; border-top:1px solid #405167; font-size:13px; line-height:1.4; }
+.terminal-offer>span { flex:1; min-width:0; overflow-wrap:anywhere; }
+.terminal-offer small { color:#a9b7c9; }
+.terminal-offer button { flex:none; min-height:30px; padding:5px 11px; border:1px solid #617487; border-radius:4px; background:#24405c; color:#fff; font:inherit; cursor:pointer; }
+.terminal-offer button:hover { background:#2f5478; }
+.terminal-offer button:last-child { border:0; background:none; }
+/* With the bar above it, the button sits there, clear of programs that use the whole screen. */
+.terminal-bar + .terminal-view .terminal-stop { top:-29px; right:128px; padding:3px 8px; }

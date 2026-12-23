@@ -7,6 +7,8 @@ import type { EditorRequest } from '@tuxos/shell';
 import { TeachingEditor } from './TeachingEditor';
 import { DESKTOP_PACKAGES } from '@tuxos/sdk';
 import { TerminalController } from './controller';
+import { NewTerminalMenu } from './NewTerminalMenu';
+import { realLinuxOffer, type RealLinuxOffer } from './real-linux';
 import { CLIPBOARD_LOCK_MESSAGE, guardTerminalClipboard } from './clipboard';
 import './terminal.css';
 
@@ -47,17 +49,28 @@ export interface TerminalTypeDetail {
 
 export default function TerminalView(props: AppViewProps) {
   const desktop = DESKTOP_PACKAGES.find(item => item.id === props.args?.installDesktop);
-  return <div className="terminal-install-window">{desktop && <section className="terminal-install-guide"><strong>Install {desktop.name}</strong><p>Practice installing these simulated packages. Desktop styles are already available in Settings.</p><pre>sudo apt update{'\n'}sudo apt install {desktop.package}</pre><small>TuxOS practice packages · simulated installation</small></section>}<TerminalSurface system={props.system} windowId={props.windowId} setCloseGuard={props.setCloseGuard} args={props.args} learningModule={desktop ? "desktop-installation" : undefined} colourOutput /></div>;
+  const [lab, setLab] = useState(false);
+  useEffect(() => {
+    let active = true;
+    const check = () => void props.system.apps().then(apps => { if (active) setLab(apps.some(app => app.id === 'linux-lab')); });
+    check();
+    const stop = props.system.onAppsChange?.(check);
+    return () => { active = false; stop?.(); };
+  }, [props.system]);
+  const realLinux = lab && props.args?.owner !== 'vasu';
+  return <div className="terminal-install-window">{realLinux && <NewTerminalMenu system={props.system} />}{desktop && <section className="terminal-install-guide"><strong>Install {desktop.name}</strong><p>Practice installing these simulated packages. Desktop styles are already available in Settings.</p><pre>sudo apt update{'\n'}sudo apt install {desktop.package}</pre><small>TuxOS practice packages · simulated installation</small></section>}<TerminalSurface system={props.system} windowId={props.windowId} setCloseGuard={props.setCloseGuard} args={props.args} learningModule={desktop ? "desktop-installation" : undefined} realLinux={realLinux} colourOutput /></div>;
 }
 
 /** Reusable real xterm surface for terminal-first learning labs. */
-export function TerminalSurface({ system, windowId, args, learningModule, inputId = windowId, clipboardDisabled = false, colourOutput = Boolean(learningModule), setCloseGuard }: {
+export function TerminalSurface({ system, windowId, args, learningModule, inputId = windowId, clipboardDisabled = false, colourOutput = Boolean(learningModule), realLinux = false, setCloseGuard }: {
   system: AppViewProps['system']; windowId?: string; args?: AppViewProps['args']; learningModule?: string;
   /** The id that TERMINAL_TYPE_EVENT uses to type here; a window's terminal uses its window id. */
   inputId?: string;
   /** Optional, explicitly chosen typing practice. Output can always be copied. */
   clipboardDisabled?: boolean;
   colourOutput?: boolean;
+  /** Offer Linux Lab when a command is beyond the practice shell. Off in lessons, which cannot see what happens there. */
+  realLinux?: boolean;
   setCloseGuard?: AppViewProps['setCloseGuard'];
 }) {
   // Vasu's own terminal runs his commands as the tutor, so they never count towards the learner's lessons.
@@ -69,6 +82,7 @@ export function TerminalSurface({ system, windowId, args, learningModule, inputI
   const clipboardTipId = useId();
   const [error, setError] = useState('');
   const [running, setRunning] = useState(false);
+  const [offer, setOffer] = useState<RealLinuxOffer>();
   const interrupt = useRef<() => void>(() => {});
   const [editing, setEditing] = useState<EditorRequest | null>(null);
   const editorResolve = useRef<((closed: boolean) => void) | null>(null);
@@ -138,7 +152,8 @@ export function TerminalSurface({ system, windowId, args, learningModule, inputI
           if (request.signal?.aborted) abort(); else setEditing(request);
         });
       },
-      runningChanged: (value: boolean) => { if (!disposed) setRunning(value); },
+      runningChanged: (value: boolean) => { if (!disposed) { setRunning(value); if (value) setOffer(undefined); } },
+      finished: (line: string, result: { stderr: string; code: number }) => { if (!disposed) setOffer(realLinuxOffer(line, result)); },
       close: () => { if (windowId) void system.dispatch('session.close', { id: windowId }); },
       setTitle: (title: string) => {
         if (windowId) void system.dispatch('session.setTitle', {
@@ -232,6 +247,14 @@ export function TerminalSurface({ system, windowId, args, learningModule, inputI
     {running && !editing && <button className="terminal-stop" onClick={() => interrupt.current()} title="Interrupt the running command (Ctrl+C)">Stop command</button>}
     {error && <p className="terminal-error" role="alert">Terminal error: {error}</p>}
     <div className="terminal-screen" ref={container} style={{ visibility: editing ? 'hidden' : undefined }} />
+    {realLinux && offer && !editing && <div className="terminal-offer" role="status">
+      <span>{offer.reason} <small>Linux Lab has its own files.</small></span>
+      <button onClick={() => {
+        setOffer(undefined);
+        void system.openApp('linux-lab', { run: offer.command }).then(result => { if (!result.ok) setError(result.error.message); });
+      }}>Try it in real Linux</button>
+      <button aria-label="Dismiss" onClick={() => { setOffer(undefined); terminal.current?.focus(); }}>×</button>
+    </div>}
     {editing && <TeachingEditor request={editing} finish={finishEdit} setGuard={setEditorGuard} />}
   </div>;
 }
