@@ -8,7 +8,8 @@ interface GuideStatus {
 /** Read the actual quest objective. Never send the guide or learner activity to AI. */
 export function VasuGuide({ system, onClose }: { system: SystemClient; onClose(): void }) {
   const [status, setStatus] = useState<GuideStatus | null>(null);
-  const [hint, setHint] = useState(false);
+  /** The task whose hint is open, so moving on to the next task closes it. */
+  const [hintFor, setHintFor] = useState<string>();
   const [error, setError] = useState('');
   useEffect(() => {
     let alive = true;
@@ -27,7 +28,7 @@ export function VasuGuide({ system, onClose }: { system: SystemClient; onClose()
     return () => { alive = false; stop(); clearTimeout(timer); };
   }, [system]);
   const current = status?.lesson.active;
-  useEffect(() => setHint(false), [current?.step.task]);
+  const hint = !!current && hintFor === current.step.task;
   const open = async (id: string) => {
     try { const result = await system.openApp(id); setError(result.ok ? '' : result.error.message); }
     catch (cause) { setError(String(cause)); }
@@ -41,7 +42,7 @@ export function VasuGuide({ system, onClose }: { system: SystemClient; onClose()
     {error && <p role="alert">{error}</p>}
     <div className="vasu-bubble-actions">
       <button onClick={() => void open('learn-adventure')}>Open adventure journal</button>
-      {current && <><button className="primary" onClick={() => void open('terminal')}>Open Terminal</button><button onClick={() => setHint(value => !value)}>{hint ? 'Hide hint' : 'Give me a hint'}</button></>}
+      {current && <><button className="primary" onClick={() => void open('terminal')}>Open Terminal</button><button onClick={() => setHintFor(hint ? undefined : current.step.task)}>{hint ? 'Hide hint' : 'Give me a hint'}</button></>}
       {complete && <button onClick={() => void open('try-linux')}>Try Linux</button>}
     </div>
   </aside>;
