@@ -34,3 +34,6 @@ test-results/
 
 # The API's local SQLite database (accounts and saves) during development.
 apps/api/data/
+
+# Generated, content-addressed Linux runtime images (rebuild with linux-lab:build).
+apps/web/public/linux-lab/

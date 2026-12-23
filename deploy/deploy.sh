@@ -35,8 +35,16 @@ switch_to() {
   mv -Tf "$root/current.next" "$root/current"
   $restart
 }
+# All releases point at one immutable object store; package bytes are never copied per user or release.
+if [[ -d "$source_dir/linux-lab" ]]; then
+  node "$source_dir/deploy/publish-linux-lab.mjs" "$source_dir/linux-lab" "$root/shared/linux-lab"
+fi
 mkdir -p "$target"
 cp -a "$source_dir/web" "$source_dir/api" "$source_dir/release.json" "$target/"
+if [[ -d "$source_dir/linux-lab" ]]; then
+  ln -s "$root/shared/linux-lab" "$target/web/linux-lab"
+  chmod -R a+rX "$root/shared/linux-lab"
+fi
 chmod -R a+rX "$target"
 echo "Switching to $release"
 if switch_to "$target" && health; then

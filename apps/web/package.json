@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build"
+    "build": "vite build",
+    "preview": "vite preview"
   },
   "dependencies": {
     "@tuxos/appearance": "*",
@@ -32,7 +33,9 @@
     "@tuxos/module-learn-adventure": "*",
     "@tuxos/module-try-linux": "*",
     "@tuxos/module-know-your-distro": "*",
-    "@tuxos/migration": "*"
+    "@tuxos/migration": "*",
+    "@xterm/xterm": "6.0.0",
+    "v86": "0.5.494"
   },
   "devDependencies": {
     "@testing-library/react": "^16.3.0",

@@ -24,6 +24,11 @@ tuxos.akashanil.dev {
 	header @hashed Cache-Control "public, max-age=31536000, immutable"
 	@page path / /index.html
 	header @page Cache-Control "no-cache"
+	# Linux objects and versioned images are shared across releases through web/linux-lab.
+	@linuxImmutable path /linux-lab/objects/* /linux-lab/alpine-* /linux-lab/debian-*
+	header @linuxImmutable Cache-Control "public, max-age=31536000, immutable"
+	@linuxManifest path /linux-lab/manifest.json
+	header @linuxManifest Cache-Control "no-cache"
 
 	header {
 		X-Content-Type-Options nosniff

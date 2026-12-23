@@ -1,0 +1,29 @@
+TuxOS Linux Lab runtime provenance
+
+v86: version 0.5.494+g3d290f2, BSD-2-Clause.
+The accompanying V86-LICENSE contains its copyright and license notice.
+Source: https://github.com/copy/v86/tree/3d290f2
+
+SeaBIOS: unmodified bios/seabios.bin from the same v86 revision.
+SHA-256: 73e3f359102e3a9982c35fce98eb7cd08f18303ac7f1ba6ebfbe6cdc1c244d98
+Upstream source: https://git.seabios.org/seabios.git
+Build integration: https://github.com/copy/v86/tree/3d290f2/tools
+
+Debian 12 (bookworm), i386: unmodified Debian distribution packages.
+Base image digest and build instructions are in scripts/linux-lab/Dockerfile.
+The guest's /var/lib/dpkg/status records installed package versions.
+Copyright and license notices are in /usr/share/doc/*/copyright and
+/usr/share/common-licenses. Optional archives contain their own notices.
+catalog.json records package versions, source package names, hashes and sizes.
+Source packages: https://deb.debian.org/debian/pool/main/
+Security source packages: https://security.debian.org/debian-security/pool/updates/main/
+Package source browser: https://sources.debian.org/
+
+Boot kernel and initramfs: Alpine Linux 3.22 linux-virt, x86, retained for the
+v86-compatible 9p boot path. The guest userspace and package manager are Debian.
+Kernel build recipes and corresponding source locations:
+https://gitlab.alpinelinux.org/alpine/aports/-/tree/3.22-stable/main/linux-virt
+Distribution source archives: https://distfiles.alpinelinux.org/distfiles/v3.22/
+
+These components retain their respective licenses. Preserve their notices and
+provide corresponding source as required when redistributing a built image.

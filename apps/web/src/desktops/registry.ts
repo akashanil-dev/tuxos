@@ -15,6 +15,7 @@ export const ENVIRONMENTS: Record<string, DesktopEnvironment> = {
     Shell: PlasmaShell,
     desktopMenu: ({ open }) => [
       { label: 'Open Terminal', run: () => open('terminal') },
+      { label: 'Open Real Linux Terminal', run: () => open('linux-lab') },
       { label: 'Open Files', run: () => open('files') },
       'separator',
       { label: 'Configure Desktop and Wallpaper…', run: () => open('settings') },

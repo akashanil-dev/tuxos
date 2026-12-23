@@ -1,0 +1,69 @@
+export const RUNTIME = '0.5.494+g3d290f2';
+export const MIB = 1024 * 1024;
+export const MAX_RAW_BYTES = 256 * MIB;
+export const isTerminalReply = (text: string) => /^\x1b\[\d+;\d+R$/.test(text);
+export const isShellPrompt = (text: string) => /linux-lab:[^\r\n]*[#$] $/.test(text);
+export const isPasswordSetupPrompt = (text: string) => /(?:^|[\r\n])New password: $/.test(text);
+// v86 serial0_send consumes bytes in a JS string, not Unicode code points.
+export const terminalBytes = (text: string) => Array.from(new TextEncoder().encode(text), byte => String.fromCharCode(byte)).join('');
+export interface LabManifest {
+  schema: 1;
+  id: string;
+  runtime: string;
+  loginUser?: 'tux'; // Absent in older root-only images and saves.
+  sudoAuth?: 'password'; // Absent in older passwordless/root-only images.
+  memoryMiB: 128;
+  maxSaveMiB: 64;
+  baseUrl: string;
+  objectsUrl: '/linux-lab/objects/';
+  assets: Record<string, { bytes: number; sha256: string }>;
+  /** A machine that has already started, so a new workspace opens in moments. It has no password. */
+  ready?: { name: string; bytes: number; sha256: string; rawBytes: number };
+}
+export const ASSETS = ['fs.json', 'vmlinuz-virt', 'initramfs-virt', 'seabios.bin', 'catalog.json'] as const;
+export function validateManifest(value: unknown): LabManifest {
+  const m = value as LabManifest;
+  if (!m || m.schema !== 1 || !/^(?:debian-12|alpine-3\.22)-[a-f0-9]{20}$/.test(m.id) || m.runtime !== RUNTIME ||
+    (m.loginUser !== undefined && m.loginUser !== 'tux') || (m.sudoAuth !== undefined && (m.sudoAuth !== 'password' || m.loginUser !== 'tux')) || m.memoryMiB !== 128 || m.maxSaveMiB !== 64 || m.baseUrl !== `/linux-lab/${m.id}/` || m.objectsUrl !== '/linux-lab/objects/' || !m.assets ||
+    ASSETS.some(name => !Number.isSafeInteger(m.assets[name]?.bytes) || m.assets[name]!.bytes <= 0 || m.assets[name]!.bytes > 32 * MIB || !/^[a-f0-9]{64}$/.test(m.assets[name]!.sha256))) {
+    throw new Error('This Linux image is missing, incompatible, or has an invalid manifest. Rebuild it with npm run linux-lab:build.');
+  }
+  if (m.ready !== undefined && (!/^ready-[a-f0-9]{20}\.bin$/.test(m.ready.name) || !Number.isSafeInteger(m.ready.bytes) || m.ready.bytes <= 0 || m.ready.bytes > 64 * MIB ||
+    !Number.isSafeInteger(m.ready.rawBytes) || m.ready.rawBytes > MAX_RAW_BYTES || !/^[a-f0-9]{64}$/.test(m.ready.sha256))) throw new Error('The ready-made Linux machine is invalid. Rebuild it with npm run linux-lab:build.');
+  return m;
+}
+/** The image a machine resumed from: it keeps the disk but never asks for a password. */
+export const readyImage = ({ sudoAuth: _password, ready: _ready, ...image }: LabManifest): LabManifest => image;
+export type WorkerInput =
+  | { type: 'start'; manifest: LabManifest; origin: string; state?: ArrayBuffer }
+  | { type: 'input'; text: string }
+  | { type: 'save'; request: number };
+export type WorkerOutput =
+  | { type: 'output'; bytes: Uint8Array }
+  | { type: 'ready' }
+  /** Downloading the ready-made machine. */
+  | { type: 'progress'; loaded: number; total: number }
+  /** The ready-made machine was unavailable, so Linux is starting from the beginning. */
+  | { type: 'cold' }
+  | { type: 'password-setup' }
+  | { type: 'prompt'; value: boolean }
+  | { type: 'saved'; request: number; data: ArrayBuffer; rawBytes: number }
+  | { type: 'error'; message: string; request?: number };
+
+/** Limit decompression before allocating a complete VM snapshot. */
+export async function decompressState(data: ArrayBuffer): Promise<ArrayBuffer> {
+  if (data.byteLength > 64 * MIB) throw new Error('Saved session exceeds 64 MiB.');
+  const reader = new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip')).getReader();
+  const chunks: Uint8Array<ArrayBuffer>[] = [];
+  let length = 0;
+  try {
+    while (true) {
+      const part = await reader.read();
+      if (part.done) break;
+      length += part.value.byteLength;
+      if (length > MAX_RAW_BYTES) throw new Error('Expanded session exceeds the memory budget.');
+      chunks.push(part.value);
+    }
+  } finally { await reader.cancel(); }
+  return new Blob(chunks).arrayBuffer();
+}

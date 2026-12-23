@@ -25,6 +25,7 @@ import { webAiKeys } from './ai-key';
 import { App, type AccountsWiring } from './app';
 import { registerView, unregisterView } from './views';
 import { pluginManagerModule } from './plugins/module';
+import { linuxLabModule } from './linux-lab/module';
 import './styles/base.css';
 import './styles/boot.css';
 import './styles/greeters.css';
@@ -83,6 +84,7 @@ const system = createLocalSystem({
     // Apps appear on the desktop in this order: the Terminal first, then Plugins.
     { manifest: terminalManifest, load: () => import('@tuxos/module-terminal').then((module) => module.terminal) },
     { manifest: pluginManagerModule.manifest, load: async () => pluginManagerModule },
+    { manifest: linuxLabModule.manifest, load: async () => linuxLabModule },
     { manifest: filesManifest, load: () => import('@tuxos/module-files').then((module) => module.files) },
     { manifest: everydayManifest, load: () => import('@tuxos/module-everyday').then(m => m.everyday) },
     { manifest: editorManifest, load: () => import('@tuxos/module-editor').then((module) => module.editor) },

@@ -32,6 +32,10 @@ This branch contains the continuation release candidate. Local validation is rec
   your computer, then choose a distribution.
 - **Everyday apps.** A web browser, photos, music, a calculator and small office editors, with windows that snap and
   resize from every edge, and working volume, network, battery and calendar popups.
+- **Real Linux Lab.** Boot Debian Linux in a browser worker and install real Nano, CMatrix, Tree, jq, Bash,
+  Git and Python packages with `apt`. Immutable package files share one bounded host store; private session
+  saves stay in the browser, with downloadable backups. Open it from the desktop. See [setup, storage limits
+  and deployment](docs/linux-lab.md).
 - **Plugins and widgets.** Review permissions, install/update/disable/export packages, and use the bundled apps,
   widgets and Theme Studio. Plugins retain restricted iframes and approved private storage. Imported native
   backups leave plugins disabled until their permissions are reviewed again. See [the plugin manual](docs/plugins.md).
@@ -51,8 +55,9 @@ export page, and old account access must remain available until its export repla
 
 ## Architecture
 
-TuxOS is a TypeScript monorepo (npm workspaces). The "Linux" is a simulation written for teaching, not a real
-Linux kernel. It models the parts a learner touches: users, file ownership, permission bits, root and sudo.
+TuxOS is a TypeScript monorepo (npm workspaces). Its teaching desktop models users, file ownership,
+permission bits, root and sudo. The separate Linux Lab runs a real Linux kernel and Debian userspace through v86;
+its filesystem and package state are independent of the teaching desktop.
 
 ```
 apps/web      React desktop (Vite, xterm.js)

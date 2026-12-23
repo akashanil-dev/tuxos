@@ -7,6 +7,7 @@ import { join, resolve } from 'node:path';
 import { createServer } from 'node:http';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
+import { createHash } from 'node:crypto';
 const exec = promisify(execFile), deploy=resolve('deploy');
 async function fixture(t,{legacy=false,broken=false}={}) {
   const work=await mkdtemp(join(tmpdir(),'tuxos-release-drill-')), root=join(work,'system'), candidate=join(work,'candidate'), previous=join(root,'releases','prior');
@@ -28,6 +29,22 @@ async function fixture(t,{legacy=false,broken=false}={}) {
 test('activates an immutable compatible release and retains previous release and data',async t=>{
   const f=await fixture(t);await f.run();assert.equal(await readlink(join(f.root,'current')),join(f.root,'releases/next'));await readFile(join(f.previous,'release.json'));await f.unchanged();
   await assert.rejects(f.run(),/already exists/);await f.unchanged();
+});
+test('Linux image assets are retained once and linked from successive releases', async t => {
+  const f = await fixture(t), id = 'alpine-3.22-' + 'a'.repeat(20), source = join(f.candidate, 'linux-lab');
+  await mkdir(join(source, id), { recursive: true }); await mkdir(join(source, 'objects'));
+  const manifest = { schema: 1, id, baseUrl: `/linux-lab/${id}/`, objectsUrl: '/linux-lab/objects/', assets: {} };
+  for (const name of ['fs.json', 'vmlinuz-virt', 'initramfs-virt', 'seabios.bin', 'catalog.json']) {
+    const bytes = Buffer.from(name === 'fs.json' ? '{"fsroot":[]}' : 'test');
+    await writeFile(join(source, id, name), bytes);
+    manifest.assets[name] = { bytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex') };
+  }
+  await writeFile(join(source, 'manifest.json'), JSON.stringify(manifest));
+  await f.run('first'); await f.run('second');
+  const shared = join(f.root, 'shared/linux-lab');
+  for (const name of ['first', 'second']) assert.equal(await readlink(join(f.root, 'releases', name, 'web/linux-lab')), shared);
+  assert.equal(JSON.parse(await readFile(join(f.root, 'current/web/linux-lab/manifest.json'))).id, id);
+  await f.unchanged();
 });
 test('failed health restores the compatible release without restoring the database',async t=>{
   const f=await fixture(t,{broken:true});await assert.rejects(f.run(),/Restoring compatible release prior/);assert.equal(await readlink(join(f.root,'current')),f.previous);await f.unchanged();

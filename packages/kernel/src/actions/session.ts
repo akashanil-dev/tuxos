@@ -112,10 +112,10 @@ const definitions: ActionDefinition[] = [
     },
   },
   {
-    type: 'session.consumeLaunch', capability: 'session:control', description: 'Consume a terminal launch command once.', mutates: true,
+    type: 'session.consumeLaunch', capability: 'session:control', description: 'Consume a launch command once.', mutates: true,
     run: ({ state }, payload) => {
       const window = find(state.session, id(payload));
-      if (window.appId !== 'terminal') throw new KernelError('EINVAL', 'Only terminal windows accept launch commands.');
+      if (window.appId !== 'terminal' && window.appId !== 'linux-lab') throw new KernelError('EINVAL', 'Only terminal windows accept launch commands.');
       const command = window.args?.run;
       if (window.args) delete window.args.run;
       return command;

@@ -23,7 +23,18 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+      - run: python3 scripts/linux-lab/pack_test.py
+      - uses: actions/cache@v4
+        id: linux-image
+        with:
+          path: apps/web/public/linux-lab
+          key: linux-lab-v2-${{ hashFiles('scripts/linux-lab/Dockerfile', 'scripts/linux-lab/init.sh', 'scripts/linux-lab/start-session.sh', 'scripts/linux-lab/profile.sh', 'scripts/linux-lab/pack.py', 'scripts/linux-lab/catalog.py', 'scripts/linux-lab/build.mjs', 'scripts/linux-lab/prepare.mjs', 'apps/web/src/linux-lab/filesystem.ts', 'apps/web/src/linux-lab/protocol.ts', 'scripts/linux-lab/THIRD-PARTY.txt', 'deploy/publish-linux-lab.mjs', 'package-lock.json') }}
+      - run: npm run linux-lab:build
+        if: steps.linux-image.outputs.cache-hit != 'true'
+      - run: npm run linux-lab:test
       - run: npm run build --workspace @tuxos/web
+      - run: npx playwright install --with-deps chromium
+      - run: npm run linux-lab:test:browser
       - run: node scripts/performance/bundles.mjs apps/web/dist --check > bundle-budget.json
       - run: npm run test:release
       # Production runs the API's TypeScript directly with Node (type stripping), which accepts less syntax than
@@ -40,9 +51,10 @@ jobs:
         run: |
           mkdir -p release/web release/api release/deploy
           cp -a apps/web/dist/. release/web/
+          mv release/web/linux-lab release/linux-lab
           cp -a apps/api/package.json apps/api/src release/api/
           find release/api -name '*.test.ts' -delete
-          cp deploy/activate.sh deploy/deploy.sh deploy/rollback.sh deploy/check-release.mjs release/deploy/
+          cp deploy/activate.sh deploy/deploy.sh deploy/rollback.sh deploy/check-release.mjs deploy/publish-linux-lab.mjs release/deploy/
           cp deploy/release.json release/
           tar -czf release.tar.gz -C release .
       - uses: actions/upload-artifact@v4

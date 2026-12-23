@@ -4,7 +4,7 @@ import { Tux } from '../../desktop/Tux';
 import { Icon } from '../shared/Icons';
 import type { App, ShellProps } from '../types';
 
-const FAVORITES = ['files', 'browser', 'from-windows', 'terminal', 'learn-linux', 'office', 'settings'];
+const FAVORITES = ['files', 'browser', 'from-windows', 'linux-lab', 'terminal', 'learn-linux', 'office', 'settings'];
 
 /** Plasma's Kickoff launcher: favourites and categories on the left, apps on the right, search on top. */
 export function Kickoff({ apps, user, open, power, onClose }: ShellProps & { onClose(): void }) {

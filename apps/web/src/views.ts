@@ -32,6 +32,7 @@ export const views: Record<string, () => Promise<ViewModule>> = {
   plugins: () => import('./plugins/PluginManager'),
   'package-practice': () => import('./software/PackagePractice'),
   software: () => import('./software/SoftwareShop'),
+  'linux-lab': () => import('./linux-lab/LinuxLab'),
 };
 
 type View = ComponentType<AppViewProps>;
@@ -73,7 +74,7 @@ export function preloadView(appId: string): Promise<void> {
 }
 
 /** Apps newcomers open first, fetched one at a time while the desktop is idle. */
-const COMMON = ['files', 'terminal', 'browser', 'from-windows', 'software', 'settings', 'play', 'learn-linux', 'photos', 'music', 'calculator', 'office', 'learn-adventure'];
+const COMMON = ['files', 'terminal', 'browser', 'from-windows', 'software', 'settings', 'play', 'learn-linux', 'linux-lab', 'photos', 'music', 'calculator', 'office', 'learn-adventure'];
 export function preloadCommonViews(): () => void {
   let active = true;
   const idle = (run: () => void) => {

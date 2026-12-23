@@ -30,6 +30,18 @@ describe('desktop extensions', () => {
     expect(restored.dispatch({ type: 'session.consumeLaunch', payload: { id: opened.value } })).toEqual({ ok: true, value: undefined });
   });
 
+  it('hands a command to Linux Lab once, replacing it when the Lab is already open', () => {
+    const kernel = createKernel({ username: 'ada' });
+    const open = (run: string) => kernel.dispatch<string>({ type: 'session.open', payload: { appId: 'linux-lab', instance: 'singleton', title: 'Linux Lab', args: { run } } });
+    const first = open('sed --version'); const second = open('ls -lS');
+    if (!first.ok || !second.ok) throw new Error('Could not open Linux Lab');
+    expect(second.value).toBe(first.value);
+    expect(kernel.dispatch({ type: 'session.consumeLaunch', payload: { id: first.value } })).toEqual({ ok: true, value: 'ls -lS' });
+    expect(kernel.dispatch({ type: 'session.consumeLaunch', payload: { id: first.value } })).toEqual({ ok: true, value: undefined });
+    const files = kernel.dispatch<string>({ type: 'session.open', payload: { appId: 'files', title: 'Files' } });
+    expect(files.ok && kernel.dispatch({ type: 'session.consumeLaunch', payload: { id: files.value } }).ok).toBe(false);
+  });
+
   it('accepts declarative widget and theme extensions, but rejects executable CSS values', () => {
     const pkg = { format: 'tuxos-plugin', formatVersion: 1, manifest: { id: 'my-theme', name: 'My theme', version: '1.0.0', capabilities: [], contributes: { apps: [{ id: 'clock', title: 'Clock', icon: 'x', widget: true }], themes: [theme] } }, html: '<p>Hello</p>' };
     expect(validatePluginPackage(pkg).manifest.contributes).toMatchObject({ apps: [{ widget: true }], themes: [theme] });
