@@ -80,8 +80,10 @@ modules/      terminal, files, editors, courses, adventure, puzzles, runner, exp
   for Vasu, so new modules extend the tutor without tutor changes.
 - **Package manager** (`modules/apt`): a catalogue of packages (`catalog.ts`) with real versions, sizes and
   dependencies; dpkg's database lives in the simulated filesystem (`dpkg.ts`), so installs are saved with the
-  learner's system; each package's program is written in TypeScript (`programs.ts`), since there are no real
-  binaries. Package commands are registered from the start but say "not found" until installed, and a command's
+  learner's system; each package's program is written in TypeScript (`programs.ts`, with the larger ones in
+  `tools/`, loaded the first time they run), since there are no real binaries. Full-screen programs draw and read
+  single keys through `ctx.tty`. A new package needs a catalogue entry, its commands in `commands.ts`, a program
+  and, for the Software app, a card in `apps/web/src/software/packages.ts`. Package commands are registered from the start but say "not found" until installed, and a command's
   optional `available()` keeps them out of `help` and Tab completion.
 - **Lessons** (`packages/lessons`): fixed courses are JSON, with each step checked by a small condition over
   what happened and the system state. AI courses run a survey, ask the API for a syllabus and send each command
@@ -186,6 +188,8 @@ Production runs on an Ubuntu 24.04 server behind Cloudflare and Caddy. The files
 
 - It is a simulation: there are no real OS processes or background jobs. The shell implements a teaching
   subset of bash, with interactive package confirmations and a cancellable browser-rendered `cmatrix`.
+- Installed programs are practice versions. The load shown by `htop`, `btop`, `bashtop` and `bpytop` is simulated,
+  and `zip` archives open only in TuxOS.
 - Group permissions are not modelled, and `ls -l` shows times in UTC.
 - apt only knows the packages in its catalogue, each written for TuxOS; there are no real `.deb` packages or
   downloads. `apt update` loads this catalog; unsupported packages are identified with a hint to run `apt list`.

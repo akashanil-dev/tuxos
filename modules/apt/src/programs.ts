@@ -312,4 +312,29 @@ const lolcat: Program = ctx => {
   ctx.stdout(ctx.stdoutIsTerminal && text ? [...text].map((char, i) => char === '\n' ? char : `\x1b[${colors[i % colors.length]}m${char}`).join('') + '\x1b[0m' : text); return 0;
 };
 
-export const PROGRAMS: Record<string, Program> = { tree, hello, cowsay, sl, neofetch, fortune, jq, cmatrix, lolcat };
+/** The larger programs load the first time one of their group runs, so they cost nothing at startup. */
+function lazy<Name extends string>(names: readonly Name[], load: () => Promise<Record<Name, (ctx: CommandContext) => number | Promise<number>>>): Record<string, Program> {
+  return Object.fromEntries(names.map((name) => [name, async (ctx: CommandContext) => {
+    let group: Record<Name, (ctx: CommandContext) => number | Promise<number>>;
+    try {
+      group = await load();
+    } catch {
+      ctx.stderr(`${name}: could not load the program. Check your connection and try again.\n`);
+      return 1;
+    }
+    return group[name](ctx);
+  }]));
+}
+
+export const PROGRAMS: Record<string, Program> = {
+  tree, hello, cowsay, sl, neofetch, fortune, jq, cmatrix, lolcat,
+  ...lazy(['figlet', 'toilet', 'boxes', 'nyancat', 'cbonsai'], () => import('./tools/fun')),
+  ...lazy(['hangman', 'worm', 'rain', 'morse', 'pig', 'rot13'], () => import('./tools/classics')),
+  ...lazy(['batcat', 'rg', 'fdfind', 'eza', 'file'], () => import('./tools/search')),
+  ...lazy(['tldr'], () => import('./tools/tldr')),
+  ...lazy(['bc'], () => import('./tools/bc')),
+  ...lazy(['zip', 'unzip'], () => import('./tools/archive')),
+  ...lazy(['htop', 'btop', 'bashtop', 'bpytop'], () => import('./tools/monitors')),
+  ...lazy(['bastet', 'ninvaders'], () => import('./tools/games')),
+  ...lazy(['ncdu', 'fzf'], () => import('./tools/pickers')),
+};

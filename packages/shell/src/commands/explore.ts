@@ -20,7 +20,7 @@ export function exploreCommands(): CommandDefinition[] {
         const result=ctx.dispatch('fs.rmdir',{path}); if(!result.ok){ctx.stderr(`rmdir: ${raw}: ${strerror(result.error.code)}\n`);code=1;} } return code;
     }, 'rmdir DIRECTORY ...'),
     find(), alias('less', 'cat', 'Read a file in terminal scrollback (teaching subset; no pager)'), alias('more','cat','Read a file in terminal scrollback (teaching subset)'),
-    alias('top','ps','Show a snapshot of simulated processes'), alias('htop','ps','Show a snapshot of simulated processes'),
+    alias('top','ps','Show a snapshot of simulated processes'),
     simple('make','A small sandwich Easter egg; no build execution',ctx=>{
       if(ctx.args.join(' ')==='me a sandwich') { if(ctx.user==='root') {ctx.activity?.('sandwich');ctx.stdout('Okay. 🥪\n');return 0;} ctx.stderr("make: What? Make it yourself.\n");return 1; }
       ctx.stderr('make: This teaching shell does not execute Makefiles.\n');return 1;

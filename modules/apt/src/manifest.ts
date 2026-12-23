@@ -1,5 +1,5 @@
 import type { ModuleManifest } from '@tuxos/sdk';
-import { CATALOG } from './catalog';
+import { PACKAGE_COMMANDS } from './commands';
 
 export const manifest: ModuleManifest = {
   id: 'apt',
@@ -17,7 +17,7 @@ export const manifest: ModuleManifest = {
       { name: 'dpkg', summary: 'List installed packages and the files they own' },
       { name: 'which', summary: 'Show where a command is installed' },
       // Commands from packages in the catalog: "command not found" until their package is installed.
-      ...CATALOG.flatMap((pkg) => pkg.commands.map((name) => ({ name, summary: `${pkg.summary} (package ${pkg.name})` }))),
+      ...PACKAGE_COMMANDS.map(name => ({ name, summary: 'A program you can install with apt' })),
     ],
   },
 };

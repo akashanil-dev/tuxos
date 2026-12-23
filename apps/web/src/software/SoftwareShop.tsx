@@ -13,6 +13,9 @@ const EVERYDAY = [
   { id: 'calculator', title: 'Calculator', text: 'Quick sums.', words: 'math' },
 ];
 
+/** Programs that take over the terminal window. */
+const FULL_SCREEN = new Set(['nyancat', 'bastet', 'ninvaders', 'bsdgames', 'htop', 'btop', 'bashtop', 'bpytop', 'ncdu', 'fzf']);
+
 export default function SoftwareShop({ system }: AppViewProps) {
   const [have, setHave] = useState(new Set<string>());
   const [query, setQuery] = useState('');
@@ -72,7 +75,7 @@ export default function SoftwareShop({ system }: AppViewProps) {
           <div className="shop-preview"><span>{pkg.name}</span><pre aria-label={`${pkg.name} example preview`}>{recipe.preview}</pre><small>Example preview</small></div>
           <div className="shop-card-body"><div className="shop-badges"><span>Terminal package</span>{installed && <span className="shop-installed">✓ Installed</span>}</div><h3>{recipe.title}</h3><p>{recipe.description}</p>
             <div className="shop-card-actions">{installed ? <><button className="shop-primary" disabled={!!busy} onClick={() => void open('terminal', { run: recipe.command })}>Try it ↗</button><button disabled={!!busy} aria-label={`Remove ${pkg.name}`} onClick={() => void act(pkg.name, 'remove')}>{busy === pkg.name ? 'Removing…' : 'Remove'}</button></> : <button className="shop-primary" disabled={!!busy || loading} onClick={() => void act(pkg.name, 'install')}>{busy === pkg.name ? 'Installing…' : 'Install'}</button>}<small>{pkg.downloadSize} kB download</small></div>
-            <details><summary>See the terminal command</summary><p>Install from a terminal:</p><code>sudo apt update<br />sudo apt install {pkg.name}</code><p>Then try:</p><code>{recipe.command}</code>{pkg.name === 'cmatrix' && <p>Use Stop command or Ctrl+C to end the animation.</p>}</details>
+            <details><summary>See the terminal command</summary><p>Install from a terminal:</p><code>sudo apt update<br />sudo apt install {pkg.name}</code><p>Then try:</p><code>{recipe.command}</code>{pkg.name === 'cmatrix' && <p>Use Stop command or Ctrl+C to end the animation.</p>}{FULL_SCREEN.has(pkg.name) && <p>It fills the terminal and is made for a keyboard. Press q or Esc to leave.</p>}</details>
             <details><summary>Package details</summary><dl><dt>Version</dt><dd>{pkg.version}</dd><dt>Installed size</dt><dd>{pkg.installedSize} kB</dd><dt>Dependencies</dt><dd>{pkg.depends.join(', ') || 'None'}</dd></dl><p>Dependencies are installed automatically. Removing this program keeps any unused libraries for apt autoremove.</p></details>
           </div>
         </article>;

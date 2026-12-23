@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { apt } from '../../apt/src/index';
 import { createLocalSystem, type KeyValueStorage } from '@tuxos/system';
-import { TerminalController, titleFor, toTerminal } from './controller';
+import { splitKeys, TerminalController, titleFor, toTerminal } from './controller';
 import { terminal } from './index';
 
 const memory = (): KeyValueStorage => {
@@ -182,4 +182,26 @@ it('renders coloured shell identity and path while retaining a plain window titl
   await controller.start();
   expect(readRaw()).toContain('\x1b[1;32mada@tuxos\x1b[0m:\x1b[1;34m~\x1b[0m$ ');
   expect(window.titles).toEqual(['ada@tuxos: ~']);
+});
+
+describe('programs that read single keys', () => {
+  it('names special keys, keeps pasted text apart and copes with split sequences', () => {
+    expect(splitKeys('a\x1b[A\x1bOB\r\x7fé')).toEqual(['a', 'up', 'down', 'enter', 'backspace', 'é']);
+    expect(splitKeys('\x1b')).toEqual(['esc']);
+  });
+
+  it('hands keys to the running program and none of them to the shell afterwards', async () => {
+    const { controller, read } = await setup();
+    await controller.start();
+    await controller.input('sudo apt update && sudo apt install -y ncdu\r');
+    const running = controller.input('ncdu\r');
+    await vi.waitFor(() => expect(read()).toContain('Use the arrow keys to look around'));
+    await controller.input('\x1b[B?');
+    await vi.waitFor(() => expect(read()).toContain('Press any key to go back.'));
+    await controller.input('xqqq');
+    await running;
+    expect(read().endsWith('ada@tuxos:~$ ')).toBe(true);
+    await controller.input('echo still here\r');
+    expect(read()).toContain('\r\nstill here\r\n');
+  });
 });
