@@ -108,6 +108,19 @@ function upgrade(ctx: CommandContext): number {
   return 0;
 }
 
+/** Popular real packages this practice repository does not have, and the TuxOS app that shows the idea. */
+const ELSEWHERE: Record<string, [name: string, app?: string]> = {
+  firefox: ['Firefox', 'Web Browser'], 'firefox-esr': ['Firefox', 'Web Browser'], chromium: ['Chromium', 'Web Browser'], 'chromium-browser': ['Chromium', 'Web Browser'], 'google-chrome-stable': ['Chrome', 'Web Browser'],
+  libreoffice: ['LibreOffice', 'Office'], 'libreoffice-writer': ['LibreOffice Writer', 'Office'], 'libreoffice-calc': ['LibreOffice Calc', 'Office'],
+  vlc: ['VLC', 'Music Player'], rhythmbox: ['Rhythmbox', 'Music Player'], gimp: ['GIMP', 'Photos'], krita: ['Krita', 'Photos'], 'gnome-calculator': ['the calculator', 'Calculator'],
+  steam: ['Steam'], 'steam-installer': ['Steam'], discord: ['Discord'], code: ['VS Code', 'Text Editor'], blender: ['Blender'], 'obs-studio': ['OBS Studio'], thunderbird: ['Thunderbird'], inkscape: ['Inkscape'], kdenlive: ['Kdenlive'],
+};
+function elsewhereHint(name: string): string {
+  const [title, app] = Object.hasOwn(ELSEWHERE, name) ? ELSEWHERE[name]! : [];
+  if (!title) return '';
+  return `Good news: you can install ${title} on a real Linux computer. This practice system only has small terminal programs.\n${app ? `Here, open “${app}” from the launcher instead.` : 'Open “Coming from Windows?” from the launcher to see how it works on Linux.'}\n`;
+}
+
 async function install(ctx: CommandContext, files: Files, tool: string, args: string[]): Promise<number> {
   const { words, yes, flags } = parse(args);
   const simulate = flags.has('-s') || flags.has('--simulate') || flags.has('--dry-run');
@@ -118,7 +131,9 @@ async function install(ctx: CommandContext, files: Files, tool: string, args: st
   const unknown = words.filter((name) => !findPackage(name) || (!listsFetched(files) && !installed(files).has(name)));
   if (unknown.length) {
     ctx.stderr(unknown.map((name) => `E: Unable to locate package ${name}\n`).join(''));
-    if (!listsFetched(files)) ctx.stderr('Hint: run sudo apt update to load the package catalog, then try again.\n');
+    const elsewhere = unknown.map(elsewhereHint).filter(Boolean);
+    if (elsewhere.length) ctx.stderr(elsewhere.join(''));
+    else if (!listsFetched(files)) ctx.stderr('Hint: run sudo apt update to load the package catalog, then try again.\n');
     else ctx.stderr('TuxOS has a small practice repository, not the full Ubuntu archive. Use apt list to see supported packages.\n');
     return 100;
   }

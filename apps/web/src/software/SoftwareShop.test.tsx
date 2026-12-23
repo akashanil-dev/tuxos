@@ -16,6 +16,20 @@ beforeEach(async () => {
 afterEach(async () => { cleanup(); await system.reset(); });
 
 describe('Software shop and apt share one package database', () => {
+  it('makes lolcat discoverable in the fun collection and launches a useful pipeline', async () => {
+    const { vi } = await import('vitest');
+    render(<SoftwareShop system={system} windowId="shop" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Just for fun' }));
+    const card = within(await screen.findByRole('article', { name: 'lolcat' }));
+    fireEvent.click(card.getByRole('button', { name: 'Install' }));
+    const tryIt = await card.findByRole('button', { name: /Try it/ });
+    await waitFor(() => expect((tryIt as HTMLButtonElement).disabled).toBe(false));
+    const opened = vi.spyOn(system, 'openApp').mockResolvedValue({ ok: true, value: 'window-test' });
+    fireEvent.click(tryIt);
+    expect(opened).toHaveBeenCalledWith('terminal', { run: 'echo "Hello, TuxOS!" | lolcat' });
+    opened.mockRestore();
+  });
+
   it('installs dependencies through the shop, runs in a shell, removes through apt and restores saved state', async () => {
     await changePackage(system, 'cowsay', 'install');
     const terminal = await system.createTerminal();

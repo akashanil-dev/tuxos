@@ -176,12 +176,19 @@ export const neofetch: Program = (ctx, files) => {
     'Terminal: xterm.js',
   ];
   const logo = [
-    '        #####', '       #######', '       ##O#O##', '       #######', '     ###########',
-    '    #############', '   ###############', '   ################', '  #################',
-    '#####################', '#####################', '  #################',
+    '        .--.', '       |o_o |', '       |:_/ |', '      //   \\ \\',
+    '     (|     | )', "    /'\\_   _/`\\", '    \\___)=(___/',
   ];
   const rows = Math.max(logo.length, info.length);
-  ctx.stdout(Array.from({ length: rows }, (_, index) => `${(logo[index] ?? '').padEnd(24)}${info[index] ?? ''}`.trimEnd()).join('\n') + '\n');
+  const paint = (text: string, color: string) => ctx.stdoutIsTerminal && text ? `\x1b[${color}m${text}\x1b[0m` : text;
+  const output = Array.from({ length: rows }, (_, index) => {
+    const line = info[index] ?? '';
+    const colon = line.indexOf(':');
+    const detail = index < 2 ? paint(line, '1;32') : colon < 0 ? line : paint(line.slice(0, colon), '1;36') + line.slice(colon);
+    return `${paint((logo[index] ?? '').padEnd(22), '33')}${detail}`.trimEnd();
+  }).join('\n');
+  const palette = ctx.stdoutIsTerminal ? '\n' + ' '.repeat(22) + [31, 33, 32, 36, 34, 35, 37].map(color => paint('███', String(color))).join('') : '';
+  ctx.stdout(output + palette + '\n');
   return 0;
 };
 
@@ -302,7 +309,7 @@ const lolcat: Program = ctx => {
     for (const file of ctx.args) { const result = ctx.dispatch<string>('fs.read', { path: ctx.resolve(file) }); if (!result.ok) { ctx.stderr(`lolcat: ${file}: ${result.error.message}\n`); return 1; } text += result.value; }
   }
   const colors = [31, 33, 32, 36, 34, 35];
-  ctx.stdout(ctx.terminal ? [...text].map((char, i) => char === '\n' ? char : `\x1b[${colors[i % colors.length]}m${char}`).join('') + '\x1b[0m' : text); return 0;
+  ctx.stdout(ctx.stdoutIsTerminal && text ? [...text].map((char, i) => char === '\n' ? char : `\x1b[${colors[i % colors.length]}m${char}`).join('') + '\x1b[0m' : text); return 0;
 };
 
 export const PROGRAMS: Record<string, Program> = { tree, hello, cowsay, sl, neofetch, fortune, jq, cmatrix, lolcat };

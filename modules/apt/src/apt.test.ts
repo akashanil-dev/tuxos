@@ -61,6 +61,18 @@ describe('apt', () => {
     expect(update.stdout).toContain('All packages are up to date.');
   });
 
+  it('points to an app when someone installs a famous program, before or after apt update', async () => {
+    const { sh } = await boot();
+    const firefox = await sh.run('sudo apt install firefox');
+    expect(firefox.code).toBe(100);
+    expect(firefox.stderr).toContain('E: Unable to locate package firefox\n');
+    expect(firefox.stderr).toContain('open “Web Browser”');
+    expect(firefox.stderr).not.toContain('apt update');
+    await sh.run('sudo apt update');
+    expect((await sh.run('sudo apt install steam')).stderr).toContain('Coming from Windows?');
+    expect((await sh.run('sudo apt install constructor')).stderr).toContain('small practice repository');
+  });
+
   it('installs a package: its program works, owns its files and shows in dpkg', async () => {
     const { system, sh } = await boot();
     await sh.run('sudo apt update');
@@ -249,6 +261,35 @@ describe('apt', () => {
 });
 
 describe('package programs', () => {
+  it('requires installation for all four tools and colours terminal output without polluting pipes or files', async () => {
+    const { system, sh } = await boot();
+    const names = ['cmatrix', 'cowsay', 'lolcat', 'neofetch'];
+    const terminal = { columns: 80, rows: 24 };
+    for (const name of names) expect((await sh.run(name)).code).toBe(127);
+    expect((await sh.run('sudo apt update && sudo apt install -y ' + names.join(' '))).code).toBe(0);
+    const rainbow = await sh.run('echo rainbow | lolcat', { terminal });
+    expect(rainbow.stdout).toContain('\x1b[31m');
+    expect(rainbow.stdout.replace(/\x1b\[[0-9;]*m/g, '')).toBe('rainbow\n');
+    expect((await sh.run('echo rainbow | sudo lolcat', { terminal })).stdout).toContain('\x1b[31m');
+    expect((await sh.run('echo rainbow | lolcat | cat', { terminal })).stdout).toBe('rainbow\n');
+    await sh.run('echo rainbow | lolcat > rainbow.txt', { terminal });
+    expect((await sh.run('cat rainbow.txt')).stdout).toBe('rainbow\n');
+    expect((await sh.run('lolcat < rainbow.txt', { terminal })).stdout).toContain('\x1b[31m');
+    const fetch = await sh.run('neofetch', { terminal });
+    expect(fetch.stdout).toContain('|o_o |');
+    expect(fetch.stdout).toContain('\x1b[1;36mDE');
+    const plain = await sh.run('neofetch | cat', { terminal });
+    expect(plain.stdout).toContain('ada@tuxos');
+    expect(plain.stdout).not.toContain('\x1b');
+    expect((await sh.run('cowsay -f tux hello | lolcat', { terminal })).stdout).toContain('\x1b');
+    expect((await sh.run('cmatrix --help')).stdout).toContain('Ctrl+C');
+    for (const name of names) {
+      expect((await sh.run(`sudo apt remove -y ${name}`)).code).toBe(0);
+      expect((await sh.run(name)).code).toBe(127);
+    }
+    await system.reset();
+  });
+
   async function withAll(): Promise<TerminalSession> {
     const { sh } = await boot();
     await sh.run('sudo apt update');
