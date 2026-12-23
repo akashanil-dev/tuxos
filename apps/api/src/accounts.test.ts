@@ -11,6 +11,16 @@ afterEach(() => accounts?.close());
 const cookieFrom = (reply: AccountReply) => reply.cookie?.split(';')[0];
 
 describe('accounts', () => {
+  it('registers, signs in and verifies passwords beyond the former 1024-character limit without truncation', async () => {
+    accounts = new Accounts(':memory:');
+    const password = 'long passphrase 🌱 '.repeat(150);
+    const created = await accounts.handle('POST', '/api/auth/register', { username: 'long_password', password }, undefined);
+    expect(created.status).toBe(201);
+    expect((await accounts.handle('POST', '/api/auth/login', { username: 'long_password', password }, undefined)).status).toBe(200);
+    expect((await accounts.handle('POST', '/api/auth/verify', { password }, cookieFrom(created))).status).toBe(200);
+    expect((await accounts.handle('POST', '/api/auth/login', { username: 'long_password', password: password.slice(0, 1024) }, undefined)).status).toBe(401);
+  });
+
   it('creates an account, signs in with its password and reports who is signed in', async () => {
     accounts = new Accounts(':memory:');
     const created = await accounts.handle('POST', '/api/auth/register', { username: 'ada', password: 'x' }, undefined);

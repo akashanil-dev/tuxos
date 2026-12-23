@@ -27,7 +27,6 @@ export interface AccountReply {
 
 /** The same rule the TuxOS kernel uses for Linux usernames, so the account name is the learner's login. */
 const USERNAME = /^[a-z_][a-z0-9_-]{0,31}$/;
-const MAX_PASSWORD = 1024;
 /** A saved system is a JSON snapshot of the learner's files and progress. */
 export const MAX_SAVE_BYTES = 4 * 1024 * 1024;
 const SESSION_DAYS = 30;
@@ -146,7 +145,6 @@ export class Accounts implements KeyStore {
       return { status: 400, body: { error: 'Usernames are lowercase letters, digits, - and _, starting with a letter.' } };
     }
     if (!password) return { status: 400, body: { error: 'Choose a password.' } };
-    if (password.length > MAX_PASSWORD) return { status: 400, body: { error: 'That password is too long.' } };
     const hash = await hashPassword(password);
     try {
       const created = this.db.prepare('INSERT INTO users (username, password_hash, created_at) VALUES (?, ?, ?)')
@@ -164,7 +162,7 @@ export class Accounts implements KeyStore {
       ? this.db.prepare('SELECT id, username, password_hash FROM users WHERE username = ?').get(username) as
         { id: number; username: string; password_hash: string } | undefined
       : undefined;
-    const usable = password !== undefined && password.length <= MAX_PASSWORD;
+    const usable = password !== undefined;
     let ok = false;
     if (user && usable) ok = await passwordMatches(password, user.password_hash);
     else await passwordMatches(usable ? password : '', await this.decoy);
