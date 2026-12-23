@@ -164,6 +164,7 @@ export class ShellImpl implements ShellInternals {
         readLine: terminalInput ? io.readLine : undefined,
         editFile: terminalInput && terminalOutput ? io.editFile : undefined,
         terminal: terminalInput && terminalOutput ? io.terminal : undefined,
+        stdoutIsTerminal: terminalOutput && Boolean(io.terminal),
       });
       stderr += result.stderr;
       input = result.stdout;
@@ -213,6 +214,8 @@ export class ShellImpl implements ShellInternals {
       editFile: io.editFile,
       signal: io.signal,
       terminal: io.terminal,
+      tty: io.tty,
+      stdoutIsTerminal: io.stdoutIsTerminal,
       shell: this,
       kernel: this.kernel,
       dispatch: <R>(type: string, payload: unknown) => this.dispatch<R>(type, payload, user),

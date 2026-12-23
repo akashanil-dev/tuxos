@@ -80,7 +80,8 @@ function sudo(): CommandDefinition {
       }
       const result = await (ctx.shell as ShellInternals).runAsCommand(args, ctx.stdin, 'root', {
         stdout: ctx.stdout, stderr: ctx.stderr, readLine: ctx.readLine,
-        signal: ctx.signal, terminal: ctx.terminal, editFile: ctx.editFile,
+        signal: ctx.signal, terminal: ctx.terminal, tty: ctx.tty, editFile: ctx.editFile,
+        stdoutIsTerminal: ctx.stdoutIsTerminal,
       });
       return result.code;
     },

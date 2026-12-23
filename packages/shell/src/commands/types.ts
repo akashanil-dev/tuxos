@@ -16,6 +16,18 @@ export interface EditorRequest {
   save(content: string): { ok: true } | { ok: false; error: string };
 }
 
+/**
+ * The terminal itself, like /dev/tty: full-screen programs draw on it and read single keys, even when their
+ * input or output goes to a pipe. What they draw is not part of the command's output.
+ */
+export interface Tty {
+  readonly columns: number;
+  readonly rows: number;
+  write(text: string): void;
+  /** The next key: a character, or a name such as 'up' or 'enter'. Null after `timeout` ms, or on Ctrl+C. */
+  readKey(timeout?: number): Promise<string | null>;
+}
+
 /** Optional live terminal I/O. Headless callers still receive a complete buffered result. */
 export interface ShellIO {
   stdout?(text: string): void;
@@ -23,7 +35,10 @@ export interface ShellIO {
   readLine?(prompt: string): Promise<string | null>;
   editFile?(request: EditorRequest): Promise<boolean>;
   signal?: AbortSignal;
+  tty?: Tty;
   terminal?: { columns: number; rows: number };
+  /** Output can still be a terminal when input comes from a pipe or file. */
+  stdoutIsTerminal?: boolean;
 }
 
 export interface Shell {
@@ -63,7 +78,9 @@ export interface CommandContext {
   readLine?: ShellIO['readLine'];
   editFile?: ShellIO['editFile'];
   signal?: AbortSignal;
+  tty?: Tty;
   terminal?: ShellIO['terminal'];
+  stdoutIsTerminal?: boolean;
 }
 
 export interface ShellInternals extends Shell {

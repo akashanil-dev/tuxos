@@ -77,7 +77,8 @@ export function navigationCommands(): CommandDefinition[] {
             raw, path, entries: entries.filter((entry) => flags.has('a') || !entry.name.startsWith('.')),
           });
         }
-        const separator = flags.has('1') || flags.has('l') ? '\n' : ' ';
+        // Into a pipe or a file, a terminal's ls writes one name per line.
+        const separator = flags.has('1') || flags.has('l') || (ctx.tty && !ctx.stdoutIsTerminal) ? '\n' : ' ';
         const longEntries = [...files, ...directories.flatMap((directory) => directory.entries.map((info) => ({
           info, path: `${directory.path}/${info.name}`,
         })) )];
@@ -85,7 +86,7 @@ export function navigationCommands(): CommandDefinition[] {
         const output = flags.has('l')
           ? files.map(({ info, path }) => formatLong(ctx, info, path, widths!))
           : files.map(({ info }) => info.name);
-        if (!flags.has('l') && !flags.has('1') && directories.length && paths.length > 1) {
+        if (separator === ' ' && directories.length && paths.length > 1) {
           const blocks = output.length ? [output.join(' ')] : [];
           for (const directory of directories) {
             blocks.push([

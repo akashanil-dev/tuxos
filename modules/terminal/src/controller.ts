@@ -1,7 +1,7 @@
 // Connects a screen (xterm.js in the app, a fake in tests) to one shell session: prompt, line editing,
 // running commands, completion, and the few things bash itself handles rather than a program (exit).
 
-import type { ShellIO } from '@tuxos/shell';
+import type { ShellIO, Tty } from '@tuxos/shell';
 import type { TerminalSession } from '@tuxos/system';
 import { LineEditor, type EditorEvent } from './line-editor';
 
@@ -31,6 +31,8 @@ export class TerminalController {
   private answer?: (line: string | null) => void;
   private running?: AbortController;
   private disposed = false;
+  /** Set once the running program reads single keys; typing then goes to it instead of the next prompt. */
+  private keys?: { queue: string[]; wake?(): void };
 
   dispose(): void {
     this.disposed = true;
@@ -73,6 +75,11 @@ export class TerminalController {
           this.screen.write(this.editor.cleared());
         }
       }
+      return;
+    }
+    if (this.keys && !data.includes('\x03')) {
+      this.keys.queue.push(...splitKeys(data));
+      this.keys.wake?.();
       return;
     }
     if (this.busy) {
@@ -132,6 +139,7 @@ export class TerminalController {
       const result = await this.session.run(line, {
         stdout: text => write(text), stderr: text => write(text, true), signal: this.running.signal,
         editFile: this.window.editFile,
+        tty: this.tty(this.running.signal),
         terminal: { columns: this.screen.cols, rows: this.screen.rows ?? 24 },
         readLine: (prompt) => {
           if (this.disposed || this.running?.signal.aborted) return Promise.resolve(null);
@@ -158,9 +166,36 @@ export class TerminalController {
     } finally {
       this.running = undefined;
       this.answer = undefined;
+      this.keys = undefined;
       if (!this.disposed) this.window.runningChanged?.(false);
       if (!this.disposed) await this.showPrompt();
     }
+  }
+
+  private tty(signal: AbortSignal): Tty {
+    const screen = this.screen;
+    return {
+      get columns() { return screen.cols; },
+      get rows() { return screen.rows ?? 24; },
+      write: text => { if (!this.disposed) screen.write(toTerminal(text)); },
+      readKey: timeout => {
+        const keys = this.keys ??= { queue: splitKeys(this.pending) };
+        this.pending = '';
+        if (this.disposed || signal.aborted) return Promise.resolve(null);
+        if (keys.queue.length) return Promise.resolve(keys.queue.shift()!);
+        return new Promise(resolve => {
+          const finish = () => {
+            clearTimeout(timer);
+            signal.removeEventListener('abort', finish);
+            keys.wake = undefined;
+            resolve(signal.aborted ? null : keys.queue.shift() ?? null);
+          };
+          const timer = timeout === undefined ? undefined : setTimeout(finish, timeout);
+          signal.addEventListener('abort', finish, { once: true });
+          keys.wake = finish;
+        });
+      },
+    };
   }
 
   private async showPrompt(): Promise<void> {
@@ -177,6 +212,20 @@ export class TerminalController {
       await this.input(typed);
     }
   }
+}
+
+const KEY_NAMES: Record<string, string> = {
+  '\r': 'enter', '\n': 'enter', '\t': 'tab', '\x7f': 'backspace', '\b': 'backspace', '\x1b': 'esc',
+  A: 'up', B: 'down', C: 'right', D: 'left', H: 'home', F: 'end', '1~': 'home', '4~': 'end', '3~': 'delete', '5~': 'pageup', '6~': 'pagedown',
+  P: 'f1', Q: 'f2', R: 'f3', S: 'f4', '15~': 'f5', '17~': 'f6', '18~': 'f7', '19~': 'f8', '20~': 'f9', '21~': 'f10',
+};
+
+/** One chunk from xterm can hold several keys (fast typing, or a paste). */
+export function splitKeys(data: string): string[] {
+  return (data.match(/\x1b[[O][0-9;]*[A-Za-z~]|[\s\S]/gu) ?? []).map(key => {
+    const special = /^\x1b[[O](.+)$/.exec(key);
+    return special ? KEY_NAMES[special[1]!] ?? '' : KEY_NAMES[key] ?? key;
+  }).filter(Boolean);
 }
 
 const GREEN = '\x1b[1;32m';

@@ -19,6 +19,7 @@ export function builtinCommands(): CommandDefinition[] {
 
 export type {
   ShellIO,
+  Tty,
   EditorRequest,
   CommandContext,
   CommandDefinition,
