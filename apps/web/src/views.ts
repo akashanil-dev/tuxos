@@ -1,4 +1,4 @@
-import { lazy, type ComponentType, type LazyExoticComponent } from 'react';
+import { createElement, useEffect, useState, type ComponentType } from 'react';
 import type { AppViewProps } from '@tuxos/system';
 
 export type { AppViewProps } from '@tuxos/system';
@@ -28,36 +28,89 @@ export const views: Record<string, () => Promise<ViewModule>> = {
   software: () => import('./software/SoftwareShop'),
 };
 
-const lazyViews = new Map<string, LazyExoticComponent<ComponentType<AppViewProps>>>();
-const preloads = new Map<string, Promise<ViewModule>>();
-export function retryView(appId: string): void { lazyViews.delete(appId); preloads.delete(appId); }
-/** The first Terminal is measurably expensive. Warm just its code on actual launcher intent. */
-export function preloadTerminal(appId: string): void {
-  if (appId !== 'terminal' || preloads.has(appId)) return;
-  const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
-  if (connection?.saveData || connection?.effectiveType?.includes('2g')) return;
-  const pending = views.terminal!(); preloads.set(appId, pending);
-  void pending.catch(() => { if (preloads.get(appId) === pending) preloads.delete(appId); });
-}
+type View = ComponentType<AppViewProps>;
+interface Loading { promise: Promise<View>; view?: View; error?: unknown }
+
+const wrappers = new Map<string, View>();
+const loading = new Map<string, Loading>();
 export const dynamicViews = new Map<string, () => Promise<ViewModule>>();
+
+function load(appId: string, loader: () => Promise<ViewModule>): Loading {
+  const current = loading.get(appId);
+  if (current) return current;
+  const entry: Loading = { promise: loader().then(module => (entry.view = module.default)) };
+  entry.promise.catch(cause => { entry.error = cause; });
+  loading.set(appId, entry);
+  return entry;
+}
+function forget(appId: string): void { wrappers.delete(appId); loading.delete(appId); }
+
+/** Forget a failed download, so the next attempt fetches it again. */
+export function retryView(appId: string): void { forget(appId); }
 
 export function registerView(appId: string, loader: () => Promise<ViewModule>): void {
   dynamicViews.set(appId, loader);
-  lazyViews.delete(appId);
+  forget(appId);
 }
 
 export function unregisterView(appId: string): void {
   dynamicViews.delete(appId);
-  lazyViews.delete(appId);
+  forget(appId);
 }
 
-export function getLazyView(appId: string): LazyExoticComponent<ComponentType<AppViewProps>> | null {
+/** Fetch an app's code before it is opened. A failure is forgotten, so opening the app tries again. */
+export function preloadView(appId: string): Promise<void> {
+  const loader = views[appId];
+  if (!loader || loading.has(appId) || savesData()) return Promise.resolve();
+  const entry = load(appId, loader);
+  return entry.promise.then(() => undefined, () => { if (loading.get(appId) === entry) loading.delete(appId); });
+}
+
+/** Apps newcomers open first, fetched one at a time while the desktop is idle. */
+const COMMON = ['files', 'terminal', 'software', 'settings', 'play', 'learn-linux', 'learn-adventure'];
+export function preloadCommonViews(): () => void {
+  let active = true;
+  const idle = (run: () => void) => {
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(run, { timeout: 3000 });
+    else setTimeout(run, 200);
+  };
+  const next = (index: number) => {
+    if (active && index < COMMON.length) idle(() => { if (active) void preloadView(COMMON[index]!).then(() => next(index + 1)); });
+  };
+  if (!savesData()) next(0);
+  return () => { active = false; };
+}
+
+function savesData(): boolean {
+  const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+  return Boolean(connection?.saveData || connection?.effectiveType?.includes('2g'));
+}
+
+/**
+ * The component for an app's window, which fetches the app's code when first shown. This deliberately avoids
+ * React.lazy: once Suspense has shown a fallback, React keeps it up for at least 300 ms, so every app felt slow
+ * the first time even though its code arrives within a few milliseconds.
+ */
+export function getLazyView(appId: string): View | null {
   const loader = dynamicViews.get(appId) ?? views[appId];
   if (!loader) return null;
-  let component = lazyViews.get(appId);
-  if (!component) {
-    component = lazy(() => preloads.get(appId) ?? loader());
-    lazyViews.set(appId, component);
+  let wrapper = wrappers.get(appId);
+  if (!wrapper) {
+    wrapper = function AppView(props: AppViewProps) {
+      const [entry] = useState(() => load(appId, loader));
+      const [, refresh] = useState(0);
+      useEffect(() => {
+        if (entry.view) return;
+        let active = true;
+        const update = () => { if (active) refresh(count => count + 1); };
+        entry.promise.then(update, update);
+        return () => { active = false; };
+      }, [entry]);
+      if (entry.view) return createElement(entry.view, props);
+      if (entry.error !== undefined) throw entry.error;
+      return createElement('p', { className: 'window-loading', role: 'status' }, 'Opening…');
+    };
+    wrappers.set(appId, wrapper);
   }
-  return component;
+  return wrapper;
 }

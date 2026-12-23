@@ -93,6 +93,15 @@
   color: var(--muted);
 }
 
+/* Code usually arrives within a frame or two, so only mention loading when it is actually slow. */
+p.window-loading[role="status"] {
+  animation: loading-text 1ms 250ms both;
+}
+
+@keyframes loading-text {
+  from { opacity: 0; }
+}
+
 .resize-handle {
   position: absolute;
   right: 0;

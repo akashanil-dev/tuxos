@@ -57,7 +57,7 @@ function focus(session: SessionState, window: Window): void {
   session.focusedId = window.id;
 }
 
-export const sessionActions: ActionDefinition[] = [
+const definitions: ActionDefinition[] = [
   { type: 'session.power', capability: 'session:control', description: 'Request a user-selected power action through the desktop’s unsaved-work checks.', mutates: false,
     run: ({ actor }, raw) => { if (actor.kind !== 'user') throw new KernelError('EPERM', 'Only the learner can request session power actions.'); const action = (raw as { action?: unknown })?.action; if (!['restart', 'shutdown', 'logout'].includes(action as string)) throw new KernelError('EINVAL', 'Unsupported power action.'); return action; },
   },
@@ -241,3 +241,6 @@ export const sessionActions: ActionDefinition[] = [
     run: ({ state }) => structuredClone(state.session),
   },
 ];
+
+// Focusing or moving a window must stay instant however many files the learner has.
+export const sessionActions: ActionDefinition[] = definitions.map(definition => ({ ...definition, touches: 'session' }));

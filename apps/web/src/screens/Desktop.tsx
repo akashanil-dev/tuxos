@@ -1,5 +1,5 @@
 import { createKonamiTracker } from '../desktop/konami';
-import { preloadTerminal } from '../views';
+import { preloadCommonViews, preloadView } from '../views';
 import { DiscoveryNotice } from '../desktop/DiscoveryNotice';
 import { useWallpaper } from '../hooks/useWallpaper';
 import type { Window as SessionWindow } from '@tuxos/kernel';
@@ -183,8 +183,8 @@ export function Desktop({ system, tutor, onPower, onAchievements, verifySudo = n
   return <IconThemeContext.Provider value={environment.id}>
     <main
       className={`desktop-screen de-${environment.id}${roll ? ' konami-roll' : ''}`}
-      onPointerOverCapture={event => { if (active) preloadTerminal((event.target as HTMLElement).closest<HTMLElement>('[data-preload-app]')?.dataset.preloadApp ?? ''); }}
-      onFocusCapture={event => { if (active) preloadTerminal((event.target as HTMLElement).closest<HTMLElement>('[data-preload-app]')?.dataset.preloadApp ?? ''); }}
+      onPointerOverCapture={event => { if (active) void preloadView((event.target as HTMLElement).closest<HTMLElement>('[data-preload-app]')?.dataset.preloadApp ?? ''); }}
+      onFocusCapture={event => { if (active) void preloadView((event.target as HTMLElement).closest<HTMLElement>('[data-preload-app]')?.dataset.preloadApp ?? ''); }}
       style={{
         ...desktopThemeStyle(session.theme),
         background: wallpaper.background,

@@ -29,7 +29,10 @@ export interface ActionContext {
   fs: ActionFs;
 }
 
-export type ActionDefinition<P = unknown, R = unknown> = SdkActionDefinition<P, R, ActionContext>;
+export type ActionDefinition<P = unknown, R = unknown> = SdkActionDefinition<P, R, ActionContext> & {
+  /** The only part of the state this action changes, so the rest (the whole filesystem) need not be copied. */
+  touches?: 'session';
+};
 
 export interface KernelSnapshot {
   /** Version 1 remains readable; new writes use version 2 to protect against old clients. */
@@ -191,7 +194,9 @@ export class Kernel {
   private run<R>(definition: ActionDefinition, ctx: ActionContext, payload: unknown): DispatchResult<R> {
     // Actions mutate state in place, so work on a copy and only keep it if the action succeeds.
     // That way a failed action can never leave the system half-changed.
-    const draft = definition.mutates ? structuredClone(ctx.state) : ctx.state;
+    const draft = !definition.mutates ? ctx.state
+      : definition.touches === 'session' ? { ...ctx.state, session: structuredClone(ctx.state.session) }
+        : structuredClone(ctx.state);
     try {
       const value = definition.run({
         ...ctx, state: draft, fs: createActionFs(draft, ctx.user, ctx.now),
