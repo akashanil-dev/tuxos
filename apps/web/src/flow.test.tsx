@@ -48,6 +48,24 @@ afterEach(() => {
 });
 
 describe('starting TuxOS', () => {
+  it('starts a guest in the desktop selected from the login footer', async () => {
+    const client = system();
+    render(<FlowApp system={client} start="greeter" />);
+    fireEvent.change(await screen.findByLabelText('Desktop Session'), { target: { value: 'gnome' } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Explore as guest' }));
+    await screen.findByRole('button', { name: 'Activities' }, SLOW);
+    expect((await client.session()).desktop).toBe('gnome');
+  });
+
+  it('applies an explicit login desktop choice after authenticating an account', async () => {
+    const client = system();
+    render(<FlowApp system={client} start="greeter" />);
+    fireEvent.change(await screen.findByLabelText('Desktop Session'), { target: { value: 'gnome' } });
+    await logIn();
+    await screen.findByRole('button', { name: 'Activities' }, SLOW);
+    expect((await client.session()).desktop).toBe('gnome');
+  });
+
   it('goes from GRUB through the boot log to the login screen', async () => {
     vi.useFakeTimers();
     render(<FlowApp system={system()} start="grub" />);

@@ -1,4 +1,5 @@
 import type { SystemClient } from '@tuxos/system';
+import type { ReactNode } from 'react';
 
 /**
  * How someone logs in: back into the account this browser is still signed in to, into another account,
@@ -23,6 +24,8 @@ export interface GreeterProps {
   /** The desktop session that will start, chosen on the login screen. */
   desktop: string;
   onDesktop(desktop: string): void;
+  /** Guest access, placed alongside the account links by the Plasma greeter. */
+  guestAction?: ReactNode;
   /** Sign in (or create the account) and boot. Rejects with a readable message, e.g. a wrong password. */
   login(request: LoginRequest): Promise<void>;
   onPower(action: 'restart' | 'shutdown'): void;

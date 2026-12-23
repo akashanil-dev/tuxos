@@ -11,6 +11,7 @@ import { BootLog } from './boot/BootLog';
 import { PhoneScreen } from './boot/PhoneScreen';
 import { Grub } from './boot/Grub';
 import { PowerOff } from './boot/PowerScreens';
+import { WelcomeSplash } from './boot/WelcomeSplash';
 import { AppErrorBoundary } from './desktop/AppErrorBoundary';
 import type { AccountsClient } from './accounts';
 import type { PowerAction } from './desktops/types';
@@ -24,7 +25,7 @@ import { lastAppearance } from './screens/appearance-memory';
 
 export { Desktop } from './screens/Desktop';
 
-type Screen = 'phone' | 'grub' | 'boot' | 'greeter' | 'desktop' | 'off';
+type Screen = 'phone' | 'welcome' | 'grub' | 'boot' | 'greeter' | 'desktop' | 'off';
 
 /** Optional accounts alongside browser-local exploration. */
 export interface AccountsWiring {
@@ -37,6 +38,10 @@ export interface AccountsWiring {
 }
 
 const SAVE_KEY = 'tuxos.save';
+/** Set once an account has been used in this browser, so its owner gets the login screen instead of a guest desktop. */
+const ACCOUNT_KEY = 'tuxos.account-used';
+const rememberAccount = () => { try { localStorage.setItem(ACCOUNT_KEY, '1'); } catch { /* The login screen stays reachable from Settings. */ } };
+const usedAccount = () => { try { return localStorage.getItem(ACCOUNT_KEY) === '1'; } catch { return false; } };
 
 /** Each desktop environment's display manager, as a real distribution pairs them. */
 const GREETERS = { sddm: Sddm, gdm: Gdm, dtlogin: Dtlogin, tuigreet: Tuigreet };
@@ -62,6 +67,8 @@ export function App({ system, tutor, accounts, start = 'greeter' }: {
   /** The signed-in account, so unlocking keeps the same session. */
   const [booted, setBooted] = useState<string | null>(null);
   const [desktop, setDesktop] = useState(DEFAULT_DESKTOP);
+  // Only an explicit login-screen choice should replace a saved desktop preference.
+  const selectedDesktop = useRef<string | null>(null);
   const [accountError, setAccountError] = useState('');
   const [retry, setRetry] = useState(0);
   const [powerError, setPowerError] = useState('');
@@ -134,28 +141,56 @@ export function App({ system, tutor, accounts, start = 'greeter' }: {
     const who = `account:${username}`;
     // Unlocking the running session keeps everything as it was; anyone else gets a fresh boot.
     if (booted !== who) await system.boot(username);
+    if (selectedDesktop.current) {
+      await system.dispatch('session.setDesktop', { desktop: selectedDesktop.current });
+      selectedDesktop.current = null;
+    }
     setBooted(who);
     await system.flush();
     // Set together with the screen change: the greeter is keyed on the account, so setting it earlier remounted
     // the login form as the password-only unlock screen for as long as the system took to boot.
     setAccount(username);
+    rememberAccount();
     setSaveToAccount(false);
     setScreen('desktop');
   }, [system, accounts, booted, saveToAccount]);
 
-  const explore = useCallback(async (mode?: 'desktop' | 'learn') => {
+  const explore = useCallback(async (mode?: 'desktop' | 'learn', guest = savedUser) => {
     setGuestBusy(true); setPowerError('');
     try {
       if (booted) await system.flush();
       await accounts?.use('local');
-      const username = savedUser || 'explorer';
+      const username = guest || 'explorer';
       await system.boot(username);
+      if (selectedDesktop.current) {
+        await system.dispatch('session.setDesktop', { desktop: selectedDesktop.current });
+        selectedDesktop.current = null;
+      }
       if (mode) await system.dispatch('session.setPreferences', { resume: mode });
       setBooted(`guest:${username}`); setScreen('desktop');
       try { await system.flush(); } catch (cause) { setPowerError(`This session has not been saved: ${String(cause)}. Download a backup before leaving.`); }
-    } catch (cause) { setPowerError(String(cause)); }
+      return true;
+    } catch (cause) { setPowerError(String(cause)); return false; }
     finally { setGuestBusy(false); }
   }, [accounts, booted, savedUser, system]);
+
+  // A visit starts on the desktop, not at a sign-up form. People who use an account here get their login
+  // screen; everyone else continues as a guest and can create an account later, from Settings.
+  const openDesktop = useCallback(async () => {
+    // A session cookie from before this was remembered also counts, but a slow server must not hold up a guest.
+    const signedIn = accounts && (usedAccount() || await Promise.race([
+      accounts.client.me().then(Boolean, () => false),
+      new Promise<boolean>(resolve => setTimeout(resolve, 800, false)),
+    ]));
+    if (signedIn) { rememberAccount(); setScreen('greeter'); return; }
+    let guest: string | null = null;
+    try {
+      const saved = accounts ? await accounts.localSave() : null;
+      guest = accounts ? (saved ? (JSON.parse(saved) as { username?: string }).username ?? null : null) : await system.hasSave();
+    } catch { setScreen('greeter'); return; } // An unreadable save needs its recovery options, not a fresh desktop.
+    setSavedUser(guest);
+    if (!await explore(guest ? undefined : 'desktop', guest)) setScreen('greeter');
+  }, [accounts, explore, system]);
 
   const download = () => {
     try {
@@ -200,7 +235,8 @@ export function App({ system, tutor, accounts, start = 'greeter' }: {
   const powerOn = useCallback(() => setScreen('grub'), []);
 
   switch (screen) {
-    case 'phone': return <PhoneScreen onBoot={powerOn} />;
+    case 'phone': return <PhoneScreen onBoot={() => setScreen('welcome')} />;
+    case 'welcome': return <WelcomeSplash onDone={() => void openDesktop()} onBootMenu={powerOn} />;
     case 'grub': return <Grub onBoot={onBoot} onMemoryTest={() => bootDiscoveries.current.add('memtest')} />;
     case 'boot': return <BootLog recovery={recovery} onDone={toGreeter} />;
     case 'off': return <PowerOff onPowerOn={powerOn} />;
@@ -209,12 +245,14 @@ export function App({ system, tutor, accounts, start = 'greeter' }: {
   }
   const greeter = desktopById(desktop).greeter;
   const Greeter = GREETERS[greeter];
+  const inlineGuest = greeter === 'sddm' && savedUser !== undefined && account !== undefined;
+  const guestAction = <button type="button" className={inlineGuest ? undefined : 'explore-back'} disabled={guestBusy || savedUser === undefined} onClick={() => { setSaveToAccount(false); void explore(savedUser ? undefined : 'desktop'); }}>{guestBusy ? 'Opening TuxOS…' : savedUser ? 'Continue in this browser' : 'Explore as guest'}</button>;
   return <div
     className={`greeter-screen greeter-${greeter}`}
     style={{ '--greeter-wallpaper': wallpaper } as React.CSSProperties}
   >
     {powerError && <p className="account-connection" role="alert">{powerError}</p>}
-    <button className="explore-back" disabled={guestBusy || savedUser === undefined} onClick={() => { setSaveToAccount(false); void explore(savedUser ? undefined : 'desktop'); }}>{guestBusy ? 'Opening TuxOS…' : savedUser ? 'Continue in this browser' : 'Explore as guest'}</button>
+    {!inlineGuest && guestAction}
     {accountError && <div className="account-connection" role="status"><p>Account connection unavailable. You can still explore as a guest.</p><button onClick={() => setRetry(n => n + 1)}>Retry connection</button></div>}
     {(savedUser === undefined || account === undefined) && <p className="account-connection" role="status">Checking saved account…</p>}
     {savedUser !== undefined && account !== undefined && <Greeter
@@ -225,7 +263,8 @@ export function App({ system, tutor, accounts, start = 'greeter' }: {
       account={account}
       accountsEnabled={Boolean(accounts)}
       desktop={desktop}
-      onDesktop={setDesktop}
+      onDesktop={(next) => { selectedDesktop.current = next; setDesktop(next); }}
+      guestAction={guestAction}
       login={login}
       onPower={(action) => power(action)}
     />}

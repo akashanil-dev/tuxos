@@ -1,3 +1,4 @@
+import { DESKTOPS } from '@tuxos/appearance';
 import { Tux } from '../desktop/Tux';
 import { timeText, useNow } from '../desktops/shared/Clock';
 import { Icon } from '../desktops/shared/Icons';
@@ -6,7 +7,7 @@ import { useLoginForm } from './useLogin';
 
 /** KDE Plasma's login screen (SDDM with the Breeze theme): big clock, one user, actions along the bottom. */
 export function Sddm(props: GreeterProps) {
-  const { onPower } = props;
+  const { onPower, desktop, onDesktop, guestAction } = props;
   const now = useNow();
   const form = useLoginForm(props);
 
@@ -45,13 +46,16 @@ export function Sddm(props: GreeterProps) {
         <GoButton busy={form.busy} label={form.mode === 'register' ? 'Create account' : 'Log in'} />
       </div>}
       <p className={`sddm-msg ${form.error ? 'error' : ''}`} role={form.error ? 'alert' : 'status'}>
-        {form.error || form.hint}
+        {form.error || (form.mode === 'account'
+          ? 'No password reset here: if you forget it, the only way back in is a new account.'
+          : form.hint)}
       </p>
       {form.others.length > 0 && <div className="sddm-links">
-        {form.others.map((other) => <button key={other.mode} type="button" onClick={() => form.setMode(other.mode)}>
-          {other.label}
+        {form.others.map((other) => <button key={other.mode} type="button" disabled={form.busy} onClick={() => form.setMode(other.mode)}>
+          {other.mode === 'signin' && form.mode === 'account' ? 'Log in as someone else' : other.label}
         </button>)}
       </div>}
+      <div className="sddm-links sddm-guest">{guestAction}</div>
     </form>
     <div className="sddm-actions">
       <button type="button" onClick={() => onPower('restart')}>
@@ -62,8 +66,14 @@ export function Sddm(props: GreeterProps) {
       </button>
     </div>
     <div className="sddm-bottom">
-      <span className="sddm-session">Your desktop, files and learning progress</span>
-      <span className="sddm-kbd">Keyboard Layout: US</span>
+      <label className="sddm-session">Desktop Session: <select
+        aria-label="Desktop Session" value={desktop} disabled={form.busy}
+        onChange={(event) => onDesktop(event.target.value)}
+      >{DESKTOPS.map((session) => <option key={session.id} value={session.id}>{session.name}</option>)}</select></label>
+      <div className="sddm-bottom-right">
+        <span className="sddm-kbd">Keyboard Layout: US</span>
+        <a className="sddm-about" href="/about.html" target="_blank" rel="noopener noreferrer">About TuxOS</a>
+      </div>
     </div>
   </main>;
 }

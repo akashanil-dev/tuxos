@@ -398,7 +398,8 @@ pre {
   font-size: 18px;
 }
 
-.notification-gnome {
+/* Bottom centre, clear of the launcher, the desktop icons, window titles and Vasu. */
+.notification-welcome {
   left: 50%;
   right: auto;
   transform: translateX(-50%);

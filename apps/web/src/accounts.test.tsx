@@ -71,9 +71,9 @@ function setup(service: ReturnType<typeof fakeService>, local = memory()) {
 }
 
 async function enterGuest() {
-  const button = await screen.findByRole('button', { name: /Explore as guest|Continue in this browser/ });
-  await waitFor(() => expect(button.hasAttribute('disabled')).toBe(false));
-  fireEvent.click(button);
+  // Account discovery moves guest access into the Plasma form once it is ready.
+  await waitFor(() => expect(screen.getByRole('button', { name: /Explore as guest|Continue in this browser/ }).hasAttribute('disabled')).toBe(false));
+  fireEvent.click(screen.getByRole('button', { name: /Explore as guest|Continue in this browser/ }));
 }
 
 afterEach(() => {

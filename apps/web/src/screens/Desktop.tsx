@@ -16,6 +16,7 @@ import { tileLayout, tiledGroup } from '../desktops/shared/tiling';
 import type { PowerAction } from '../desktops/types';
 import { useSession } from '../hooks/useSession';
 import { TutorPanel } from '../tutor/TutorPanel';
+import { hasMetVasu } from '../tutor/VasuIntro';
 import { clampGeometry } from '../desktop/geometry';
 import { rememberAppearance } from './appearance-memory';
 
@@ -130,9 +131,15 @@ export function Desktop({ system, tutor, onPower, onAchievements, verifySudo = n
       .forEach((window) => void system.dispatch('session.focus', { id: window.id }));
   }, [shown, session.desktop, session.windows, environment.tiling, system]);
 
+  // One thing at a time: the desktop's own note waits until Vasu has finished introducing himself.
+  const [introduced, setIntroduced] = useState(false);
+  const introPending = Boolean(tutor) && session.preferences?.showVasu !== false && !introduced && Boolean(user) && !hasMetVasu(user);
   useEffect(() => {
-    if (shown === session.desktop) setWelcome(firstVisitWelcome(session.desktop, environment.welcome));
-  }, [shown, session.desktop, environment.welcome]);
+    if (shown === session.desktop && !introPending) setWelcome(firstVisitWelcome(session.desktop, environment.welcome));
+  }, [shown, session.desktop, environment.welcome, introPending]);
+  useEffect(() => { if (loaded && active) return preloadCommonViews(); }, [loaded, active]);
+  // Opening an app means the learner has found their way: the note must not cover its window.
+  useEffect(() => { if (session.windows.length) setWelcome(null); }, [session.windows.length]);
 
   useEffect(() => {
     if (!active) return;
@@ -282,15 +289,15 @@ export function Desktop({ system, tutor, onPower, onAchievements, verifySudo = n
       />}
       {launchError && <div className="notification" role="alert" style={{ top: 'auto', bottom: insets.bottom + 12, left: 12, right: 'auto' }}><strong>Keep learning</strong><p>{launchError}</p><button aria-label="Dismiss launch message" onClick={() => setLaunchError('')}>×</button></div>}
       {welcome && <div
-        className={`notification notification-${environment.id}`}
-        style={{ top: 'auto', bottom: insets.bottom + 12, left: 12, right: 'auto' }}
+        className="notification notification-welcome"
+        style={{ top: 'auto', bottom: insets.bottom + 12 }}
         role="status"
       >
         <strong>Welcome</strong>
         <p>{welcome}</p>
         <button aria-label="Dismiss" onClick={() => setWelcome(null)}>×</button>
       </div>}
-      {tutor && active && session.preferences?.showVasu !== false && <TutorPanel system={system} transport={tutor} verifySudo={verifySudo} />}
+      {tutor && active && session.preferences?.showVasu !== false && <TutorPanel system={system} transport={tutor} verifySudo={verifySudo} onIntroduced={() => setIntroduced(true)} />}
     </main>
   </IconThemeContext.Provider>;
 }

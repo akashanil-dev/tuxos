@@ -215,7 +215,7 @@ describe('tutor panel', () => {
     render(<Desktop system={system} tutor={transport} />);
     const intro = await screen.findByRole('dialog', { name: 'Vasu introduces himself' }, { timeout: 5000 });
     expect(intro.textContent).toContain('your Linux teacher');
-    expect(intro.textContent).toContain('pretend Linux computer');
+    expect(intro.textContent).toContain('your real computer stays exactly as it is');
     fireEvent.click(within(intro).getByRole('button', { name: 'Show me around →' }));
     expect(intro.textContent).toContain('Double-click desktop icons');
     fireEvent.click(within(intro).getByRole('button', { name: 'Show me around →' }));

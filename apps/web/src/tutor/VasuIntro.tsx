@@ -1,8 +1,8 @@
 import { useState } from 'react';
 
 const TOUR = [
-  { title: 'Welcome to your Linux playground', text: 'This is TuxOS, a pretend Linux computer inside your browser. Explore its desktop, play games and learn commands. Nothing you do here changes your real computer’s files.', tip: 'New to Linux? Start with Tux’s Adventure. I’ll guide you through your first commands, then help you rescue the Kernel Crown.' },
-  { title: 'Find your way around', text: 'Double-click desktop icons to open apps. Play has the games and courses. Files lets you browse your virtual folders, and Terminal lets you control the same files by typing.', tip: 'Drag a window by its title bar. Use its buttons to minimise, maximise or close it. The desktop’s app menu opens Settings and your other apps.' },
+  { title: 'Welcome to your Linux playground', text: 'This is a Linux desktop you can try right in your browser. Open things, move things, break things: your real computer stays exactly as it is.', tip: 'Used to Windows? Open “Coming from Windows?” to see what happens to your apps and games. Or start Tux’s Adventure and learn by playing.' },
+  { title: 'Find your way around', text: 'Double-click desktop icons to open apps. Drag a window to the side of the screen to snap it, just like on Windows. Play has the games and courses. Files lets you browse your virtual folders, and Terminal lets you control the same files by typing.', tip: 'Drag a window by its title bar. Use its buttons to minimise, maximise or close it. The desktop’s app menu opens Settings and your other apps.' },
   { title: 'Try it, and ask when you get stuck', text: 'In Terminal, type whoami and press Enter to ask who you are. pwd shows your current folder, and ls lists what is inside it. The adventure checks your progress as you go.', tip: 'Click me for hints or type quest hint in Terminal during the adventure. My guide works without AI. Your progress saves automatically; Settings → Storage & backups lets you export a copy.' },
 ];
 

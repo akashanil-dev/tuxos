@@ -10,7 +10,9 @@ import { useStuckNudge } from './useStuckNudge';
 import { useTutor, type CursorState, type Entry } from './useTutor';
 import { hasMetVasu, rememberMetVasu, VasuIntro } from './VasuIntro';
 
-export function TutorPanel({ system, transport, verifySudo = null }: {
+export function TutorPanel({ system, transport, verifySudo = null, onIntroduced }: {
+  /** The first-visit introduction was closed. */
+  onIntroduced?(): void;
   system: SystemClient;
   transport: Transport;
   /** Checks the signed-in account's password; null for guests. */
@@ -43,6 +45,7 @@ export function TutorPanel({ system, transport, verifySudo = null }: {
   const closeIntro = () => {
     setIntro(false);
     rememberMetVasu(user);
+    onIntroduced?.();
   };
 
 

@@ -1,55 +1,69 @@
-/* GRUB's text-mode menu: light grey on black, a boxed list, the highlighted entry inverted. */
-.grub {
-  display: grid;
-  place-items: center;
-  height: 100%;
-  padding: 16px;
-  background: #000;
-  color: #c0c0c0;
-  font: 15px var(--font-mono);
-  cursor: default;
+/* Text-mode boot screens, using the desktop's clean monospace font. */
+.boot-console {
+  --console-paper: #aaa;
+  height: 100%; overflow: auto; background: #000; color: var(--console-paper);
+  font: 16px/1.5 var(--font-mono);
+  font-synthesis: none; font-variant-ligatures: none; cursor: default;
 }
-
-.grub-frame {
-  width: min(860px, 100%);
-}
-
-.grub-title {
-  margin: 0 0 18px;
-  text-align: center;
-}
-
-.grub-box {
-  min-height: 260px;
-  padding: 6px 0;
-  border: 2px solid #c0c0c0;
-}
-
-.grub-menu {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.grub-menu li {
-  overflow: hidden;
-  padding: 2px 10px;
-  text-overflow: ellipsis;
-  white-space: pre;
-}
-
-.grub-menu li.selected {
-  background: #c0c0c0;
-  color: #000;
-}
-
-.grub-help {
-  margin: 16px 0 0 24px;
-  line-height: 1.5;
-}
-
-.grub-help p {
-  margin: 0;
+.boot-console :is(h1, p, pre, ul) { margin: 0; font: inherit; }
+.boot-console :is(button, input, textarea) { font: inherit; border-radius: 0; }
+.boot-console button { padding: 0; border: 0; background: none; color: inherit; cursor: pointer; }
+.boot-console button:focus-visible { outline: none; color: #000; background: #aaa; }
+.boot-console :is([tabindex], input, textarea):focus { outline: none; }
+.grub { padding: 1em 3ch 2em; }
+.grub-frame { display: flex; flex-direction: column; min-height: 22em; height: 100%; width: 100%; }
+.grub-title { text-align: center; padding-bottom: 1em; }
+.grub-box { flex: 1; min-height: 12em; padding: .25em .5ch; border: 1px solid #aaa; }
+.grub-menu { padding: 0; list-style: none; }
+.grub-menu li { min-height: 1em; padding: 0 .5ch; white-space: pre-wrap; overflow-wrap: anywhere; cursor: default; }
+.grub-menu li.selected { background: #aaa; color: #000; }
+.grub-help { padding: 1em 2ch 0; }
+.grub-help p { min-height: 1em; }
+.grub-entry-editor { width: 100%; resize: none; background: #000; color: #aaa; tab-size: 4; white-space: pre; }
+.boot-command, .firmware-console, .recovery-output { padding: 1em 2ch; }
+.boot-command p, .firmware-console p, .recovery-output p { margin-bottom: 1em; }
+.boot-command pre, .recovery-output pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.boot-command form { display: flex; align-items: baseline; }
+.boot-command label { white-space: pre; }
+.boot-command input { flex: 1; min-width: 0; padding: 0; border: none; color: #aaa; background: #000; caret-color: #aaa; }
+.recovery-output button { margin-top: 2em; }
+/* Memtest86+ uses a blue, fixed-column diagnostic console, outside GRUB. */
+.memtest { color: #fff; background: #00f; }
+.memtest-display { min-height: 100%; min-width: 78ch; display: flex; flex-direction: column; }
+.memtest-top { display: grid; grid-template-columns: 32ch 1fr; border-bottom: 2px solid #fff; }
+.memtest-hardware { border-right: 2px solid #fff; }
+.memtest h1 { color: #000; background: #fff; text-align: center; }
+.memtest h1 span { color: #a00; }
+.memtest pre { font: inherit; white-space: pre; }
+.memtest-current { padding: 0 1ch; white-space: pre; }
+.memtest-summary { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 2px solid #fff; }
+.memtest-summary > div { padding: .5em 1ch; }
+.memtest-summary > div + div { border-left: 2px solid #fff; }
+.memtest-log { flex: 1; padding: 1em 1ch; min-height: 9em; }
+.memtest-log p { margin-top: 2em; }
+.memtest-note { padding: 0 1ch 1em; }
+.memtest-keys { display: flex; gap: 3ch; padding: 0 1ch; background: #fff; color: #00f; }
+.memtest-keys button:focus-visible { color: #fff; background: #00f; }
+/* Ubuntu friendly-recovery / newt dialog, with terminal selection and shadow. */
+.recovery-console { display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 2em 3ch; background: #300a24; color: #fff; }
+.recovery-dialog { position: relative; width: min(74ch, 100%); padding: 1.5em 2ch 1em; background: #aaa; color: #000; border: 2px solid #fff; border-right-color: #555; border-bottom-color: #555; box-shadow: 1ch 1em #000; }
+.recovery-dialog h1 { position: absolute; top: -.5em; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 2ch); padding: 0 1ch; background: #aaa; color: #a00; text-align: center; }
+.recovery-menu { padding: .5em 1ch; list-style: none; border: 1px solid #555; }
+.recovery-menu li { display: grid; grid-template-columns: 16ch 1fr; cursor: default; }
+.recovery-menu li.selected { color: #fff; background: #a00; }
+.recovery-actions { display: flex; justify-content: center; gap: 10ch; border-top: 1px solid #555; padding-top: 1em; margin-top: 1em; }
+.recovery-actions button:focus-visible { color: #fff; background: #a00; }
+.recovery-help { margin-top: 3em; text-align: center; }
+.recovery-help span { color: #aaa; }
+@media (max-width: 600px) {
+  .grub { padding: 1em 1ch; }
+  .grub-help { padding-inline: 0; }
+  .grub-menu li { padding-block: .25em; }
+  .recovery-console { padding-inline: 1ch; }
+  .recovery-dialog { padding-inline: 1ch; }
+  .recovery-dialog h1 { position: static; transform: none; width: auto; max-width: none; padding: 0; margin-bottom: 1em; }
+  .recovery-menu li { grid-template-columns: 1fr; padding: .25em 0; }
+  .recovery-actions { gap: 5ch; }
 }
 
 /* The kernel and systemd log. */
@@ -261,17 +275,14 @@
 
 .bootlog-warn { color: #facc15; }
 
-/* Keep boot controls in GRUB's monochrome palette, including native focus. */
-.grub button {
-  margin-top: 12px;
-  padding: 5px 10px;
-  border: 1px solid #c0c0c0;
-  border-radius: 0;
-  background: #000;
-  color: #c0c0c0;
-}
-.grub button:hover, .grub button:focus-visible {
-  background: #c0c0c0;
-  color: #000;
-  outline-color: #fff;
-}
+/* The first visit: straight to the desktop after a moment with Tux. */
+.welcome-splash { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; background: radial-gradient(circle at 50% 38%, #24506b, #14212b 62%, #0e161c); color: #fff; font-family: var(--font-ui); text-align: center; }
+.welcome-splash h1 { margin: 10px 0 0; font-size: 40px; font-weight: 600; letter-spacing: -0.02em; }
+.welcome-splash p { margin: 0 0 18px; color: #bfd3df; font-size: 16px; }
+.welcome-tux { width: 112px; height: 130px; animation: welcome-rise 500ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
+.welcome-tux svg { width: 100%; height: 100%; }
+.welcome-splash button { position: absolute; bottom: 24px; padding: 6px 10px; border: 0; background: transparent; color: #8fa9b8; font: inherit; font-size: 12px; cursor: pointer; }
+.welcome-splash button:hover, .welcome-splash button:focus-visible { color: #fff; }
+.welcome-splash kbd { margin-left: 6px; padding: 1px 6px; border: 1px solid currentColor; border-radius: 4px; font: inherit; }
+.welcome-splash .splash-progress i { animation-duration: 1200ms; animation-delay: 0ms; }
+@keyframes welcome-rise { from { opacity: 0; transform: translateY(18px) scale(0.94); } }

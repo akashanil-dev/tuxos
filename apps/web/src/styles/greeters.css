@@ -371,6 +371,14 @@
 }
 
 /* ---------- SDDM, Breeze theme (KDE Plasma) ---------- */
+.greeter-sddm::before {
+  background: #1b2224 url('/wallpapers/freedom.webp') center / cover no-repeat;
+}
+
+.greeter-sddm .account-connection {
+  bottom: 66px;
+}
+
 .sddm {
   display: flex;
   flex-direction: column;
@@ -525,6 +533,24 @@
   background: rgb(255 255 255 / 14%);
 }
 
+.sddm-guest {
+  margin-top: -10px;
+}
+
+.sddm-links button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.sddm-go .sym-icon {
+  width: 16px;
+  height: 16px;
+}
+
+.sddm-go.busy .sym-icon {
+  visibility: hidden;
+}
+
 .sddm-actions {
   display: flex;
   gap: 32px;
@@ -564,7 +590,7 @@
 }
 
 .sddm-bottom {
-  position: fixed;
+  position: absolute;
   right: 12px;
   bottom: 12px;
   left: 12px;
@@ -575,9 +601,62 @@
   font-size: 13px;
 }
 
+.sddm-session {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.sddm-session select {
+  max-width: 150px;
+  padding: 2px 0;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.sddm-session option {
+  background: #232629;
+  color: #fcfcfc;
+}
+
+.sddm-session select:focus-visible,
+.sddm-links button:focus-visible,
+.sddm-actions button:focus-visible,
+.sddm-about:focus-visible {
+  outline: 2px solid #3daee9;
+  outline-offset: 2px;
+}
+
+.sddm-bottom-right {
+  display: flex;
+  align-items: center;
+}
+
+.sddm-about {
+  padding: 5px 10px;
+  border-radius: 4px;
+  color: #fcfcfc;
+  text-decoration: none;
+}
+
+.sddm-about:hover {
+  background: rgb(255 255 255 / 14%);
+}
+
 .sddm-kbd {
   padding: 5px 10px;
   opacity: 0.8;
+}
+
+@media (max-width: 560px) {
+  .sddm-bottom .sddm-kbd { display: none; }
+  .sddm-bottom { right: 6px; left: 6px; flex-wrap: wrap; }
+  .sddm-session, .sddm-about { padding-inline: 5px; }
 }
 
 /* ---------- dtlogin (CDE) ---------- */
