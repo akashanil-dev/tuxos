@@ -337,4 +337,5 @@ export const PROGRAMS: Record<string, Program> = {
   ...lazy(['htop', 'btop', 'bashtop', 'bpytop'], () => import('./tools/monitors')),
   ...lazy(['bastet', 'ninvaders'], () => import('./tools/games')),
   ...lazy(['ncdu', 'fzf'], () => import('./tools/pickers')),
+  ...lazy(['git'], () => import('./tools/git')),
 };

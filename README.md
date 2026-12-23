@@ -189,7 +189,8 @@ Production runs on an Ubuntu 24.04 server behind Cloudflare and Caddy. The files
 - It is a simulation: there are no real OS processes or background jobs. The shell implements a teaching
   subset of bash, with interactive package confirmations and a cancellable browser-rendered `cmatrix`.
 - Installed programs are practice versions. The load shown by `htop`, `btop`, `bashtop` and `bpytop` is simulated,
-  and `zip` archives open only in TuxOS.
+  `zip` archives open only in TuxOS, and `git` has the local basics (`init`, `status`, `add`, `commit`, `log`,
+  `diff`, `restore`, `rm`, `config`) with real commit IDs but no branches or remotes.
 - Group permissions are not modelled, and `ls -l` shows times in UTC.
 - apt only knows the packages in its catalogue, each written for TuxOS; there are no real `.deb` packages or
   downloads. `apt update` loads this catalog; unsupported packages are identified with a hint to run `apt list`.

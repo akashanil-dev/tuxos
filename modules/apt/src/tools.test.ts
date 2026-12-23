@@ -8,6 +8,7 @@ import { PROGRAMS } from './programs';
 import { Calculator } from './tools/bc';
 import { futureFont, letters, standardFont } from './tools/font';
 import { bestPlace, PIECES, worstPiece } from './tools/games';
+import { blobHash } from './tools/git';
 import { fuzzy } from './tools/pickers';
 import { pages } from './tools/tldr';
 import { ignoreRules } from './tools/shared';
@@ -201,5 +202,50 @@ describe('full-screen programs', () => {
     expect(scores.indexOf(Math.max(...scores))).toBe(0);
     expect(worstPiece(board, 0)).not.toBe(0);
     expect(worstPiece(board, 1)).toBeLessThan(PIECES.length);
+  });
+});
+
+describe('practice git', () => {
+  it('gives the same names to content and commits as real git', async () => {
+    expect(blobHash('')).toBe('e69de29bb2d1d6434b8b29ae775ad8c2e48c5391');
+    expect(blobHash('hello\n')).toBe('ce013625030ba8dba906f756967f9e9ca394464a');
+    const { sh, put } = await boot('git');
+    expect(await sh.run('git status')).toMatchObject({ code: 128, stderr: 'fatal: not a git repository (or any of the parent directories): .git\n' });
+    await sh.run('mkdir p; cd p; git init');
+    await put('p/a.txt', 'one\ntwo\nthree\n');
+    expect((await sh.run('git status')).stdout).toContain('Untracked files:\n  (use "git add <file>..." to include in what will be committed)\n\ta.txt\n');
+    await sh.run('git add .');
+    expect((await sh.run('git commit -m first')).stderr).toContain('git config --global user.name "Your Name"');
+    await sh.run('git config --global user.name "Ada L"; git config --global user.email ada@example.com');
+    expect((await sh.run('git commit -m first')).stdout).toMatch(/^\[main \(root-commit\) [0-9a-f]{7}\] first\n 1 file changed, 3 insertions\(\+\)\n create mode 100644 a\.txt\n$/);
+    expect((await sh.run('git status')).stdout).toBe('On branch main\nnothing to commit, working tree clean\n');
+    await put('p/a.txt', 'one\n2\nthree\n');
+    expect((await sh.run('git diff')).stdout).toBe('diff --git a/a.txt b/a.txt\nindex 4cb29ea..f04eb26 100644\n--- a/a.txt\n+++ b/a.txt\n@@ -1,3 +1,3 @@\n one\n-two\n+2\n three\n');
+    await sh.run('git restore a.txt');
+    expect((await sh.run('cat a.txt')).stdout).toBe('one\ntwo\nthree\n');
+    await put('p/a.txt', 'one\n');
+    await sh.run('git commit -am second');
+    expect((await sh.run('git log --oneline')).stdout).toMatch(/^[0-9a-f]{7} second\n[0-9a-f]{7} first\n$/);
+    expect((await sh.run('git log')).stdout).toMatch(/^commit [0-9a-f]{40}\nAuthor: Ada L <ada@example\.com>\nDate: {3}\w{3} \w{3} \d+ [\d:]{8} \d{4} [-+]\d{4}\n\n {4}second\n/);
+  });
+
+  it('matches a commit made by git itself', async () => {
+    // printf 'hello\n' > a.txt; GIT_AUTHOR_DATE and GIT_COMMITTER_DATE='1700000000 +0000' git commit -m first
+    vi.useFakeTimers({ toFake: ['Date'], now: 1_700_000_000_000 });
+    vi.spyOn(Date.prototype, 'getTimezoneOffset').mockReturnValue(0);
+    const { sh, put } = await boot('git');
+    await sh.run('git config --global user.name "Ada L"; git config --global user.email ada@example.com; mkdir -p p/d; cd p; git init');
+    await put('p/a.txt', 'hello\n');
+    await put('p/d/x.txt', 'x\n');
+    await sh.run('git add .; git commit -m first');
+    expect((await sh.run('git log')).stdout).toContain('commit c7e23a53c6eb42c7b9d9c65be9099e133e620ba8\n');
+    vi.restoreAllMocks();
+  });
+
+  it('is clear about what it leaves out', async () => {
+    const { sh } = await boot('git');
+    expect((await sh.run('git push')).stderr).toBe("git: 'push' isn't part of the practice git. Run git help to see what is.\n");
+    expect((await sh.run('git branch')).stderr).toContain('Linux Lab');
+    expect((await sh.run('git comit')).stderr).toContain('The most similar command is\n\tcommit');
   });
 });

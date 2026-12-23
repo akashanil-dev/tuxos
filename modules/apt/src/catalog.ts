@@ -269,6 +269,18 @@ export const CATALOG: Package[] = [
   { name: 'fzf', version: '0.44.1-1', section: 'universe/utils', component: 'universe', summary: 'general-purpose command-line fuzzy finder',
     description: 'Type a few letters to narrow down any list, then press Enter to pick. Try ls | fzf.',
     depends: [], installedSize: 3627, downloadSize: 1272, homepage: 'https://github.com/junegunn/fzf', commands: ['fzf'] },
+  { name: 'git', version: '1:2.43.0-1ubuntu7', section: 'vcs', component: 'main', summary: 'fast, scalable, distributed revision control system',
+    description: 'Keeps the history of your files. TuxOS includes init, status, add, commit, log, diff, restore and config.',
+    depends: ['libcurl3t64-gnutls', 'liberror-perl', 'git-man'], installedSize: 21684, downloadSize: 3587, homepage: 'https://git-scm.com/', commands: ['git'] },
+  { name: 'git-man', version: '1:2.43.0-1ubuntu7', section: 'vcs', component: 'main', summary: 'fast, scalable, distributed revision control system (manual pages)',
+    description: 'Fast, scalable, distributed revision control system (manual pages).',
+    depends: [], installedSize: 2161, downloadSize: 1072, homepage: 'https://git-scm.com/', commands: [] },
+  { name: 'liberror-perl', version: '0.17029-2', section: 'perl', component: 'main', summary: 'Perl module for error/exception handling in an OO-ish way',
+    description: 'Perl module for error/exception handling in an OO-ish way.',
+    depends: [], installedSize: 69, downloadSize: 25, homepage: 'https://metacpan.org/release/Error', commands: [] },
+  { name: 'libcurl3t64-gnutls', version: '8.5.0-2ubuntu10', section: 'libs', component: 'main', summary: 'easy-to-use client-side URL transfer library (GnuTLS flavour)',
+    description: 'Easy-to-use client-side URL transfer library (GnuTLS flavour).',
+    depends: [], installedSize: 905, downloadSize: 324, homepage: 'https://curl.se/', commands: [] },
 ];
 
 /** What a fresh system has installed. The commands come with the system (or, for Docker, with Learn Docker). */

@@ -53,6 +53,13 @@ Find folders|find . -type d -name "{{name}}"
 fzf|Pick from a list by typing.
 Pick a file|fzf
 Pick from any list|{{ls}} | fzf
+git|Keep the history of your files.
+Start keeping history in this folder|git init
+See what changed|git status
+Choose changes to keep|git add {{file}}
+Save the chosen changes|git commit -m "{{message}}"
+See the history|git log --oneline
+See changes line by line|git diff
 grep|Find lines that contain something.
 Find a word in a file|grep {{word}} {{file}}
 Ignore capitals|grep -i {{word}} {{file}}
