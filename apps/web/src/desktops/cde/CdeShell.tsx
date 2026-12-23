@@ -4,6 +4,7 @@ import { useNow } from '../shared/Clock';
 import { activateApp } from '../shared/activate-app';
 import { Icon } from '../shared/Icons';
 import { PopupMenu } from '../shared/Menu';
+import { ClockButton, StatusButton } from '../shared/Tray';
 import type { ShellProps } from '../types';
 import './cde.css';
 
@@ -36,10 +37,11 @@ export function CdeShell(props: ShellProps) {
   return <>
     <footer className="cde-panel">
       <div className="cde-tile" title={now.toLocaleTimeString()}><AnalogClock now={now} /></div>
-      <div className="cde-tile cde-calendar" title={now.toLocaleDateString()}>
+      <ClockButton className="cde-tile cde-calendar">
         <small>{now.toLocaleDateString([], { month: 'short' }).toUpperCase()}</small>
         <strong>{now.getDate()}</strong>
-      </div>
+      </ClockButton>
+      <StatusButton className="cde-tile" open={open} />
       {LEFT.map(launcher)}
       <div className="cde-switch">
         <button className="cde-control" title="Lock screen" aria-label="Lock screen" onClick={() => power('lock')}>

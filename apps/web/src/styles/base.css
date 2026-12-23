@@ -513,3 +513,29 @@ pre {
   font-size: 12px;
   line-height: 1.5;
 }
+
+/* Panel buttons that open a small window: volume, network and battery, and the calendar. */
+.tray-button { border:0; background:transparent; color:inherit; font:inherit; cursor:pointer; }
+.tray-status { display:grid; place-items:center; align-self:stretch; padding:0 6px; }
+.tray-button:not(.cde-tile) { border-radius:var(--radius-small); }
+.tray-button:not(.cde-tile):hover, .tray-button.active:not(.cde-tile) { background:var(--hover); }
+.tray-button:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
+.tray-popover { position:fixed; z-index:40000; box-sizing:border-box; padding:14px; border:1px solid var(--line); border-radius:var(--radius); background:var(--menu-bg); color:var(--window-fg); box-shadow:var(--shadow); font:13px var(--font-ui); outline:none; }
+.tray-row { display:flex; align-items:center; gap:10px; min-height:34px; font-size:13px; }
+.tray-row strong { margin-left:auto; font-weight:500; color:var(--muted); }
+.tray-row input { flex:1; min-width:0; accent-color:var(--accent); }
+.tray-row .sym-icon { width:16px; height:16px; }
+.tray-row > button, .popup-menu .tray-row > button { padding:4px; border:0; background:transparent; color:inherit; cursor:pointer; }
+.tray-row > button.muted { opacity:.4; }
+.popup-menu .tray-row { padding:0 12px; }
+.tray-settings, .tray-calendar button { padding:7px 10px; border:0; border-radius:var(--radius-small); background:var(--surface-2); color:inherit; font:inherit; cursor:pointer; }
+.tray-settings { width:100%; margin-top:8px; }
+.tray-calendar p { margin:0 0 10px; color:var(--muted); } .tray-calendar p strong { display:block; color:var(--window-fg); font-size:18px; }
+.tray-calendar header { display:flex; gap:4px; } .tray-calendar header button:nth-child(2) { flex:1; }
+.tray-days { display:grid; grid-template-columns:repeat(7,1fr); margin-top:8px; text-align:center; }
+.tray-days small { color:var(--muted); } .tray-days > * { padding:5px 0; } .tray-days [aria-current] { border-radius:99px; background:var(--accent); color:var(--accent-fg); }
+@media(max-width:719px) { .tray-status { display:none; } .notification-welcome { margin-bottom:92px; } }
+.gnome-menu { width:230px; box-sizing:border-box; }
+/* A Front Panel tile is square, so CDE shows just the speaker. */
+.cde-tile .status-icons .sym-icon:not(:nth-child(2)) { display:none; }
+.cde-tile .status-icons .sym-icon { width:24px; height:24px; }

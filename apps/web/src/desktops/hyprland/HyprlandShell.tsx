@@ -3,7 +3,8 @@ import { AppIcon } from '../../desktop/AppIcon';
 import { Tux } from '../../desktop/Tux';
 import { searchApps } from '../plasma/Kickoff';
 import { useNow, waybarClockText } from '../shared/Clock';
-import { Icon, StatusIcons } from '../shared/Icons';
+import { Icon } from '../shared/Icons';
+import { ClockButton, StatusButton } from '../shared/Tray';
 import { PopupMenu, type MenuItem } from '../shared/Menu';
 import type { App, ShellProps } from '../types';
 import './hyprland.css';
@@ -106,8 +107,8 @@ export function HyprlandShell(props: ShellProps) {
         ])}
       >{focused?.title ?? ''}</button>
       <div className="waybar-side waybar-right">
-        <StatusIcons />
-        <span className="waybar-clock" title={now.toLocaleString()}>{waybarClockText(now)}</span>
+        <StatusButton open={open} />
+        <ClockButton className="waybar-clock">{waybarClockText(now)}</ClockButton>
         <button
           className="waybar-power"
           title="Power"

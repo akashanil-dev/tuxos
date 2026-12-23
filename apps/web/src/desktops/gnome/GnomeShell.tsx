@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { gnomeClockText, useNow } from '../shared/Clock';
 import { Icon } from '../shared/Icons';
 import { PopupMenu } from '../shared/Menu';
+import { ClockButton, DeviceStatus, VolumeSlider } from '../shared/Tray';
 import type { ShellProps } from '../types';
 import { Overview } from './Overview';
 import './gnome.css';
@@ -29,7 +30,7 @@ export function GnomeShell(props: ShellProps) {
         className={`gnome-chip gnome-activities ${overview ? 'active' : ''}`}
         onClick={() => setOverview(overview ? null : 'windows')}
       >Activities</button>
-      <span className="gnome-clock" title={now.toLocaleString()}>{gnomeClockText(now)}</span>
+      <ClockButton className="gnome-chip gnome-clock">{gnomeClockText(now)}</ClockButton>
       <button
         className="gnome-chip gnome-status"
         aria-label="System menu"
@@ -50,6 +51,7 @@ export function GnomeShell(props: ShellProps) {
       x={menu.x}
       y={menu.y}
       onClose={() => setMenu(null)}
+      header={<><VolumeSlider /><DeviceStatus /><hr /></>}
       items={[
         { label: 'Settings', run: () => open('settings') },
         { label: 'Lock', run: () => power('lock') },

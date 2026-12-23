@@ -3,8 +3,9 @@ import { REWARDS, unlocked } from '@tuxos/sdk';
 import { AppIcon } from '../../desktop/AppIcon';
 import { Tux } from '../../desktop/Tux';
 import { numericDateText, timeText, useNow } from '../shared/Clock';
-import { Icon, StatusIcons } from '../shared/Icons';
+import { Icon } from '../shared/Icons';
 import { PopupMenu } from '../shared/Menu';
+import { ClockButton, StatusButton } from '../shared/Tray';
 import type { ShellProps } from '../types';
 import { Kickoff } from './Kickoff';
 import { KRunner } from './KRunner';
@@ -97,11 +98,11 @@ export function PlasmaShell(props: ShellProps) {
         onClick={onAchievements}
       ><Icon name="trophy" /><span aria-hidden="true">{earned}/{REWARDS.length}</span></button>}
       <div className="plasma-tray">
-        <StatusIcons />
-        <div className="plasma-clock" title={now.toLocaleString()}>
+        <StatusButton open={open} />
+        <ClockButton className="plasma-clock">
           <span>{timeText(now)}</span>
           <small>{numericDateText(now)}</small>
-        </div>
+        </ClockButton>
         <button
           className="plasma-tray-button"
           aria-label="Leave"
