@@ -1,11 +1,11 @@
 import type { Window as SessionWindow } from '@tuxos/kernel';
 import type { SystemClient } from '@tuxos/system';
-import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { PopupMenu, type MenuItem } from '../desktops/shared/Menu';
 import { usePointerDrag } from '../hooks/usePointerDrag';
 import { getLazyView, retryView } from '../views';
 import { AppErrorBoundary } from './AppErrorBoundary';
-import { clampGeometry } from './geometry';
+import { clampGeometry, resizeGeometry, snapGeometry, snapZone, type Edge, type SnapZone } from './geometry';
 
 export interface Insets {
   top: number;
@@ -67,8 +67,6 @@ export function WindowFrame(props: WindowFrameProps) {
     void system.dispatch('session.move', { id: window.id, x: box.x, y: box.y });
   }, [window.id, window.centerOnLaunch, system]);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
-  const dragOrigin = useRef({ x: 0, y: 0 });
-  const resizeOrigin = useRef({ width: 0, height: 0, x: 0, y: 0 });
   const View = getLazyView(window.appId);
   const [, setAttempt] = useState(0);
   // Apps get one stable function for the window's whole life, whatever the desktop passes on each render.
@@ -81,39 +79,111 @@ export function WindowFrame(props: WindowFrameProps) {
     if (!window.centerOnLaunch) setPreview(geometryOf(window));
   }, [window.x, window.y, window.width, window.height]);
 
-  const movePreview = (event: React.PointerEvent) => {
-    const position = clampPosition(
-      pointerX(event) - dragOrigin.current.x,
-      pointerY(event) - dragOrigin.current.y,
-      preview.width,
-      insets,
-    );
-    setPreview((current) => ({ ...current, ...position }));
-  };
-  const finishMove = (event: React.PointerEvent) => {
-    const position = clampPosition(
-      pointerX(event) - dragOrigin.current.x,
-      pointerY(event) - dragOrigin.current.y,
-      preview.width,
-      insets,
-    );
-    setPreview((current) => ({ ...current, ...position }));
-    void system.dispatch('session.move', { id: window.id, ...position });
-  };
-  const drag = usePointerDrag(movePreview, finishMove, () => setPreview(geometryOf(window)));
+  const start = useRef({ x: 0, y: 0, moved: false, box: preview, edge: 'se' as Edge });
+  /** The size to return to when a snapped or maximised window is dragged away from the edge. */
+  const restore = useRef<{ width: number; height: number } | null>(null);
+  const [zone, setZone] = useState<SnapZone | null>(null);
+  const viewport = () => ({ width: globalThis.innerWidth, height: globalThis.innerHeight });
+  const pointer = (event: React.PointerEvent) => ({ x: pointerX(event), y: pointerY(event) });
 
-  const resizePreview = (event: React.PointerEvent) => {
-    const width = Math.min(globalThis.innerWidth - preview.x, Math.max(MIN_WIDTH, resizeOrigin.current.width + pointerX(event) - resizeOrigin.current.x));
-    const height = Math.min(globalThis.innerHeight - insets.bottom - preview.y, Math.max(MIN_HEIGHT, resizeOrigin.current.height + pointerY(event) - resizeOrigin.current.y));
-    setPreview((current) => ({ ...current, width, height }));
+  const place = (box: Geometry) => {
+    setPreview(box);
+    void system.dispatch('session.move', { id: window.id, ...box });
   };
-  const finishResize = (event: React.PointerEvent) => {
-    const width = Math.min(globalThis.innerWidth - preview.x, Math.max(MIN_WIDTH, resizeOrigin.current.width + pointerX(event) - resizeOrigin.current.x));
-    const height = Math.min(globalThis.innerHeight - insets.bottom - preview.y, Math.max(MIN_HEIGHT, resizeOrigin.current.height + pointerY(event) - resizeOrigin.current.y));
-    setPreview((current) => ({ ...current, width, height }));
-    void system.dispatch('session.resize', { id: window.id, width, height });
+  const snapTo = (target: SnapZone, size: { width: number; height: number }) => {
+    restore.current ??= { width: size.width, height: size.height };
+    if (target === 'maximize') { if (!window.maximized) toggleMaximize(); }
+    else place(snapGeometry(target, viewport(), insets));
   };
-  const resize = usePointerDrag(resizePreview, finishResize, () => setPreview(geometryOf(window)));
+
+  const dragTo = (event: React.PointerEvent) => {
+    const at = pointer(event);
+    const from = start.current;
+    if (!from.moved) {
+      if (Math.hypot(at.x - from.x, at.y - from.y) < 4) return null;
+      from.moved = true;
+      const size = restore.current ?? (window.maximized ? { width: window.width, height: window.height } : null);
+      if (size) {
+        // Leaving an edge: give the window its own size back, still under the pointer.
+        const ratio = Math.min(1, Math.max(0, (from.x - from.box.x) / from.box.width));
+        from.box = { ...size, x: from.x - size.width * ratio, y: from.box.y };
+        restore.current = null;
+        if (window.maximized) toggleMaximize();
+      }
+    }
+    const { width, height } = from.box;
+    return { width, height, ...clampPosition(from.box.x + at.x - from.x, from.box.y + at.y - from.y, width, insets) };
+  };
+  const zoneAt = (event: React.PointerEvent) => (globalThis.innerWidth < 720 ? null : snapZone(pointer(event), viewport(), insets));
+  const cancelDrag = () => { setZone(null); setPreview(geometryOf(window)); };
+  const drag = usePointerDrag((event) => {
+    const box = dragTo(event);
+    if (!box) return;
+    setPreview(box);
+    setZone(zoneAt(event));
+  }, (event) => {
+    const box = dragTo(event);
+    setZone(null);
+    if (!box) return;
+    const target = zoneAt(event);
+    if (!target) return place(box);
+    if (target === 'maximize') place({ ...box, y: insets.top });
+    snapTo(target, box);
+  }, cancelDrag);
+
+  const resizeTo = (event: React.PointerEvent) => {
+    const at = pointer(event);
+    return resizeGeometry(start.current.box, start.current.edge, at.x - start.current.x, at.y - start.current.y, viewport(), insets);
+  };
+  const resize = usePointerDrag((event) => setPreview(resizeTo(event)), (event) => {
+    const box = resizeTo(event);
+    restore.current = null;
+    if (box.x !== start.current.box.x || box.y !== start.current.box.y) return place(box);
+    setPreview(box);
+    void system.dispatch('session.resize', { id: window.id, width: box.width, height: box.height });
+  }, () => setPreview(geometryOf(window)));
+  const resizeFrom = (edge: Edge) => ({
+    onPointerDown(event: React.PointerEvent) {
+      if (event.button > 0) return;
+      focus();
+      event.stopPropagation();
+      start.current = { ...pointer(event), moved: true, box: preview, edge };
+      resize.onPointerDown(event);
+    },
+    onPointerMove: resize.onPointerMove,
+    onPointerUp: resize.onPointerUp,
+    onPointerCancel: resize.onPointerCancel,
+  });
+
+  // Super+arrows snap the focused window, as in Windows, GNOME and Plasma. Browsers on Windows never see the
+  // Super key, so Ctrl+Alt+arrows do the same.
+  const snapKey = useRef<(key: string) => boolean>(() => false);
+  snapKey.current = (key) => {
+    if (tiled || globalThis.innerWidth < 720) return false;
+    if (key === 'ArrowLeft' || key === 'ArrowRight') {
+      if (window.maximized) toggleMaximize();
+      snapTo(key === 'ArrowLeft' ? 'left' : 'right', window);
+    } else if (key === 'ArrowUp') { if (!window.maximized) toggleMaximize(); }
+    else if (key === 'ArrowDown') {
+      if (window.maximized) toggleMaximize();
+      else if (restore.current) {
+        const size = restore.current;
+        restore.current = null;
+        place(clampGeometry({ ...size, x: (globalThis.innerWidth - size.width) / 2, y: insets.top + 40 }, viewport(), insets));
+      } else minimize();
+    } else return false;
+    return true;
+  };
+  const listens = focused && props.active !== false && !window.minimized && !offWorkspace;
+  useEffect(() => {
+    if (!listens) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (!(event.metaKey || (event.ctrlKey && event.altKey)) || event.shiftKey) return;
+      if (snapKey.current(event.key)) { event.preventDefault(); event.stopPropagation(); }
+    };
+    globalThis.addEventListener('keydown', onKey, true);
+    return () => globalThis.removeEventListener('keydown', onKey, true);
+  }, [listens]);
 
   const focus = () => {
     if (!focused) void system.dispatch('session.focus', { id: window.id });
@@ -123,9 +193,9 @@ export function WindowFrame(props: WindowFrameProps) {
     if (!tiled) void system.dispatch('session.toggleMaximize', { id: window.id });
   };
   const stopPointer = (event: React.PointerEvent) => event.stopPropagation();
-  const box = tiled ?? (window.maximized ? maximizedGeometry(insets) : preview);
+  const box: Geometry = tiled ?? (window.maximized ? maximizedGeometry(insets) : preview);
 
-  return <section
+  return <>{zone && <SnapPreview zone={zone} insets={insets} zIndex={window.z} />}<section
     className={`app-window app-${window.appId} deco-${decoration} ${focused ? 'focused' : ''} `
       + `${window.maximized ? 'maximized' : ''} ${tiled ? 'tiled' : ''} ${props.closing ? 'closing' : ''}`}
     style={{
@@ -145,8 +215,8 @@ export function WindowFrame(props: WindowFrameProps) {
   >
     <header
       onPointerDown={(event) => {
-        if (fixed || (event.target as HTMLElement).closest('button')) return;
-        dragOrigin.current = { x: pointerX(event) - preview.x, y: pointerY(event) - preview.y };
+        if (tiled || (event.target as HTMLElement).closest('button')) return;
+        start.current = { ...pointer(event), moved: false, box, edge: 'se' };
         drag.onPointerDown(event);
       }}
       onPointerMove={drag.onPointerMove}
@@ -182,27 +252,14 @@ export function WindowFrame(props: WindowFrameProps) {
       </div>
     </header>
     <div className="window-content">
-      {View ? <AppErrorBoundary title={window.title} retry={() => { retryView(window.appId); setAttempt(value => value + 1); }}><Suspense fallback={<p className="window-loading" role="status">Opening {window.title}…</p>}>
+      {View ? <AppErrorBoundary title={window.title} retry={() => { retryView(window.appId); setAttempt(value => value + 1); }}>
         <View active={focused && props.active !== false && !window.minimized && !offWorkspace} system={system} windowId={window.id} args={window.args} setCloseGuard={guard} />
-      </Suspense></AppErrorBoundary> : <p className="window-loading">This app is currently unavailable. Its saved records are kept. Re-enable it in Plugins or restore a compatible system backup.</p>}
+      </AppErrorBoundary> : <p className="window-loading">This app is currently unavailable. Its saved records are kept. Re-enable it in Plugins or restore a compatible system backup.</p>}
     </div>
-    {!fixed && <button
-      className="resize-handle"
-      aria-label={`Resize ${window.title}`}
-      onPointerDown={(event) => {
-        event.stopPropagation();
-        resizeOrigin.current = {
-          width: preview.width,
-          height: preview.height,
-          x: pointerX(event),
-          y: pointerY(event),
-        };
-        resize.onPointerDown(event);
-      }}
-      onPointerMove={resize.onPointerMove}
-      onPointerUp={resize.onPointerUp}
-      onPointerCancel={resize.onPointerCancel}
-    />}
+    {!fixed && <>
+      {EDGES.map((edge) => <div key={edge} className={`resize-edge ${edge}`} aria-hidden="true" {...resizeFrom(edge)} />)}
+      <button className="resize-handle" aria-label={`Resize ${window.title}`} {...resizeFrom('se')} />
+    </>}
     {menu && <PopupMenu
       x={menu.x}
       y={menu.y}
@@ -216,7 +273,16 @@ export function WindowFrame(props: WindowFrameProps) {
         { label: 'Close', run: onClose },
       ]}
     />}
-  </section>;
+  </section></>;
+}
+
+const EDGES: Edge[] = ['n', 's', 'e', 'w', 'ne', 'nw', 'sw'];
+
+/** Where the window will land if it is dropped now. */
+function SnapPreview({ zone, insets, zIndex }: { zone: SnapZone; insets: Insets; zIndex: number }) {
+  const box = zone === 'maximize' ? maximizedGeometry(insets)
+    : snapGeometry(zone, { width: globalThis.innerWidth, height: globalThis.innerHeight }, insets);
+  return <div className="snap-preview" aria-hidden="true" style={{ left: box.x, top: box.y, width: box.width, height: box.height, zIndex }} />;
 }
 
 const GLYPHS = {

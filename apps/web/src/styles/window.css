@@ -115,6 +115,28 @@ p.window-loading[role="status"] {
   touch-action: none;
 }
 
+/* Every edge and corner resizes the window. */
+.resize-edge { position: absolute; z-index: 2; touch-action: none; }
+.resize-edge.n, .resize-edge.s { right: 10px; left: 10px; height: 5px; cursor: ns-resize; }
+.resize-edge.e, .resize-edge.w { top: 10px; bottom: 10px; width: 5px; cursor: ew-resize; }
+.resize-edge.n, .resize-edge.ne, .resize-edge.nw { top: 0; }
+.resize-edge.s, .resize-edge.sw { bottom: 0; }
+.resize-edge.e, .resize-edge.ne { right: 0; }
+.resize-edge.w, .resize-edge.nw, .resize-edge.sw { left: 0; }
+.resize-edge.ne, .resize-edge.nw, .resize-edge.sw { width: 11px; height: 11px; }
+.resize-edge.ne, .resize-edge.sw { cursor: nesw-resize; }
+.resize-edge.nw { cursor: nwse-resize; }
+.resize-handle { z-index: 2; }
+
+.snap-preview {
+  position: absolute;
+  border: 2px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+  pointer-events: none;
+  animation: window-in 120ms ease;
+}
+
 /* KDE Breeze: icon on the left, centred title, chevron buttons, a red close on hover. */
 .deco-breeze > header {
   height: 32px;
@@ -242,6 +264,7 @@ p.window-loading[role="status"] {
   }
 
   .resize-handle,
+  .resize-edge,
   .window-button.maximize {
     display: none;
   }

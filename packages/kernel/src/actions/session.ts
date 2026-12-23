@@ -220,12 +220,17 @@ const definitions: ActionDefinition[] = [
     },
   },
   {
-    type: 'session.move', capability: 'session:control', description: 'Move a window.', mutates: true,
+    type: 'session.move', capability: 'session:control', description: 'Move a window, optionally changing its size at the same time.', mutates: true,
     run: ({ state }, payload) => {
       const window = find(state.session, id(payload));
       delete window.centerOnLaunch;
       window.x = field(payload, 'x', 'number') as number;
       window.y = field(payload, 'y', 'number') as number;
+      // Snapping, and resizing from the left or top, change position and size together.
+      const width = field(payload, 'width', 'number', true) as number | undefined;
+      const height = field(payload, 'height', 'number', true) as number | undefined;
+      if (width !== undefined) window.width = Math.max(MIN_WIDTH, width);
+      if (height !== undefined) window.height = Math.max(MIN_HEIGHT, height);
     },
   },
   {
