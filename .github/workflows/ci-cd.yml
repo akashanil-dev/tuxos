@@ -31,10 +31,7 @@ jobs:
           key: linux-lab-v3-${{ hashFiles('scripts/linux-lab/network.pl', 'scripts/linux-lab/online.py', 'apps/web/src/linux-lab/network.ts', 'scripts/linux-lab/Dockerfile', 'scripts/linux-lab/init.sh', 'scripts/linux-lab/start-session.sh', 'scripts/linux-lab/profile.sh', 'scripts/linux-lab/pack.py', 'scripts/linux-lab/catalog.py', 'scripts/linux-lab/build.mjs', 'scripts/linux-lab/prepare.mjs', 'apps/web/src/linux-lab/filesystem.ts', 'apps/web/src/linux-lab/protocol.ts', 'scripts/linux-lab/THIRD-PARTY.txt', 'deploy/publish-linux-lab.mjs', 'package-lock.json') }}
       - run: npm run linux-lab:build
         if: steps.linux-image.outputs.cache-hit != 'true'
-      - run: npm run linux-lab:test
       - run: npm run build --workspace @tuxos/web
-      - run: npx playwright install --with-deps chromium
-      - run: npm run linux-lab:test:browser
       - run: node scripts/performance/bundles.mjs apps/web/dist --check > bundle-budget.json
       - run: npm run test:release
       # Production runs the API's TypeScript directly with Node (type stripping), which accepts less syntax than
@@ -106,8 +103,46 @@ jobs:
           path: recovery.tar.gz
           retention-days: 7
 
+  lab:
+    name: Linux Lab (${{ matrix.suite }})
+    needs: check
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [vm, browser]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: release
+      - name: Test the exact packaged filesystem
+        run: |
+          mkdir candidate
+          tar -xzf release.tar.gz -C candidate
+          mv candidate/linux-lab apps/web/public/linux-lab
+      - if: matrix.suite == 'vm'
+        run: npm run linux-lab:test
+      - if: matrix.suite == 'browser'
+        run: |
+          mv candidate/web apps/web/dist
+          cp -a apps/web/public/linux-lab apps/web/dist/linux-lab
+          npx playwright install --with-deps chromium
+          npm run linux-lab:test:browser
+      - if: failure() && matrix.suite == 'browser'
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-diagnostics
+          path: test-results/
+          retention-days: 3
+
   publish:
-    needs: [check, recovery]
+    needs: [check, recovery, lab]
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     permissions:

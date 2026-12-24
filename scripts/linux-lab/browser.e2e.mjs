@@ -47,12 +47,19 @@ test('opens, works and closes like a terminal, and keeps the machine by itself',
   await expect(screen(lab)).toContainText(`year-${new Date().getFullYear()}`);
   await expect(screen(lab)).toContainText('root');
   await expect(screen(lab)).not.toContainText('HISTCONTROL');
-  const columns = Number((await screen(lab).innerText()).match(/\n\d+ (\d+)\n/)[1]);
-  expect(columns).toBeGreaterThan(90);
+  // Read the actual stty row. Chromium can preserve nonbreaking spaces and
+  // xterm updates the accessibility rows asynchronously.
+  async function terminalColumns() {
+    const rows = await screen(lab).getByRole('listitem').allTextContents();
+    const size = rows.map(row => row.match(/^\s*\d+\s+(\d+)\s*$/)).find(Boolean);
+    return Number(size?.[1] ?? 0);
+  }
+  await expect.poll(terminalColumns).toBeGreaterThan(90);
+  const columns = await terminalColumns();
   // Linux follows the window's size, without showing how.
   await page.getByRole('button', { name: 'Maximize Linux Lab', exact: true }).click(); await page.waitForTimeout(1500);
   await command(page, lab, 'clear; stty size');
-  await expect.poll(async () => Number((await screen(lab).innerText()).match(/(?:^|\n)\d+ (\d+)\n/)?.[1])).toBeGreaterThan(columns + 10);
+  await expect.poll(terminalColumns).toBeGreaterThan(columns + 10);
   await install(lab, 'tree');
 
   // Closed right after a command, while a program runs, and inside an editor: no questions, nothing lost.
