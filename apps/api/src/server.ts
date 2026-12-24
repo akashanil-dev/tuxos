@@ -4,6 +4,7 @@
 //   /api/learning/*   -> the course trainers (see learning.ts)
 //   /api/auth/*, /api/save -> accounts and saved progress (see accounts.ts)
 //   /api/ai/*         -> the learner's own AI provider, model and key (see ai-keys.ts)
+//   GET  /api/packages -> Debian packages for Linux Lab, from one shared store (see packages.ts)
 // AI calls use only the learner's own settings: a guest's from the request headers, else the account's saved
 // ones (unless the account turned AI off). The server has no key of its own, so it never pays for anyone's AI.
 // AI_FEATURES=1 is the master switch: without it no AI request is made at all, whatever a learner sets.
@@ -14,6 +15,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { Accounts, MAX_SAVE_BYTES } from './accounts.ts';
 import { AI_HEADERS, AI_UNAVAILABLE, handleAiKey, savedSettings } from './ai-keys.ts';
 import { redactKeys, resolveSettings } from './providers.ts';
+import { handlePackages, packageService } from './packages.ts';
 import { RateLimiter } from './rate-limit.ts';
 import { handleTutor, type AiCall } from './tutor.ts';
 import { handleLearning } from './learning.ts';
@@ -31,6 +33,8 @@ const MAX_BODY_BYTES = 512 * 1024;
 const limiter = new RateLimiter(Number(process.env.TUTOR_REQUESTS_PER_MINUTE || 30), 60_000);
 // Guessing passwords: a handful of sign-in attempts per minute per visitor is plenty for a person.
 const authLimiter = new RateLimiter(Number(process.env.AUTH_ATTEMPTS_PER_MINUTE || 10), 60_000);
+// Off unless PACKAGE_STORE_PATH names a folder for the shared package store.
+const packages = packageService(process.env);
 // Accounts live in SQLite. COOKIE_SECURE=0 only for plain-http setups other than localhost.
 const databasePath = process.env.DATABASE_PATH || 'data/tuxos.db';
 const accounts = new Accounts(databasePath, process.env.COOKIE_SECURE !== '0');
@@ -90,6 +94,9 @@ async function route(request: IncomingMessage, response: ServerResponse): Promis
     const operation = url.pathname.slice('/api/learning/'.length);
     const reply = await handleLearning({ ...(body as Record<string, unknown>), operation }, requestAi(request));
     return send(response, reply.status, reply.body);
+  }
+  if (url.pathname === '/api/packages') {
+    return handlePackages(packages, request, response, url.searchParams.get('url'), clientAddress(request));
   }
   if (url.pathname.startsWith('/api/ai/')) {
     // Each check calls OpenAI, so share the AI rate limit; and refuse cross-site form posts, as below.
