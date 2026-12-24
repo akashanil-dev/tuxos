@@ -72,6 +72,11 @@ describe('tutor panel', () => {
     fireEvent.change(screen.getByLabelText('Ask Vasu'), { target: { value: 'what does pwd do?' } });
     fireEvent.click(screen.getByRole('button', { name: 'Ask' }));
     expect(await screen.findByText(/Print the/i)).toBeTruthy();
+    // Answers about TuxOS offer the app and related topics, still without a request.
+    fireEvent.change(screen.getByLabelText('Ask Vasu'), { target: { value: 'difference between terminal and linux lab' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Ask' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'What is Linux Lab?' }));
+    expect(await screen.findByText(/a real Debian 12 machine/)).toBeTruthy();
     expect(transport.requests).toHaveLength(0);
   });
 

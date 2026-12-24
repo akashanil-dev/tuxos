@@ -9,6 +9,13 @@ have since been removed.
 - Opening, using and closing it asks nothing. The machine is kept by itself, also with git installed, and the window
   is all terminal, with programs and machine options in two small menus. It follows the window's size, and `exit` closes it.
 
+## 2026-12-24 · Vasu knows TuxOS without AI
+
+- His offline guide covers every main feature, Linux Lab, saving, accounts and moving from Windows, and explains about
+  50 error messages, pasted or on screen. Answers offer the app to open and related topics.
+- Questions are matched by a ranked search that forgives typos, instead of a fixed list of patterns. Tests check that
+  the apps, buttons and error messages he names still exist.
+
 ## 2026-12-24 · Online packages for Linux Lab (local test)
 
 - `sudo apt install` in Linux Lab can fetch nearly 10,000 more Debian packages through one shared store. It is off

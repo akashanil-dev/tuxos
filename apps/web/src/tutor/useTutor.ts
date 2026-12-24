@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createScreenAgent, type Cursor } from './screen-agent';
 
 export type Entry =
-  | { kind: 'message'; role: 'user' | 'assistant'; text: string }
+  | { kind: 'message'; role: 'user' | 'assistant'; text: string; /** From the offline guide: what to open or ask next. */ app?: string; related?: { id: string; title: string }[] }
   | { kind: 'tool'; name: string; args: Record<string, unknown>; result: unknown }
   | { kind: 'error'; text: string };
 

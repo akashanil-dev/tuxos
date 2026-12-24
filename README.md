@@ -130,7 +130,8 @@ modules/      terminal, files, editors, courses, adventure, puzzles, runner, exp
   no AI request leaves the browser, and every module uses its own offline behaviour: Learn Linux, Learn Docker
   and the chmod trainer teach their built-in lessons with rule-based checks (an AI lab in progress is kept and
   resumes when AI is back on), `/hint` and `/answer` use each task's own hints, and Vasu answers from an offline
-  guide built from the shell's help and the learner's last error. Plugins never have AI or network access.
+  guide: TuxOS features, common errors and the shell's own help. To teach him something, add a topic to
+  `apps/web/src/tutor/guide/topics/` or an error to `guide/problems.ts`, and real questions to `guide/questions.json`. Plugins never have AI or network access.
 
 ## Run locally
 

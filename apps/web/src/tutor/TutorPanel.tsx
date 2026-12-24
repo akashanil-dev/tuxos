@@ -2,13 +2,17 @@ import { VasuGuide } from './VasuGuide';
 import type { AiStatus, SystemClient } from '@tuxos/system';
 import type { Transport } from '@tuxos/tutor';
 import { useEffect, useRef, useState } from 'react';
-import { offlineAnswer, type OfflineContext } from './offline';
+import type { GuideAnswer, GuideContext } from './guide';
+import { readScreen } from './read-screen';
 import { PointerOverlay } from './PointerOverlay';
 import { Penguin } from './Penguin';
 import { SudoDialog } from './SudoDialog';
 import { useStuckNudge } from './useStuckNudge';
 import { useTutor, type CursorState, type Entry } from './useTutor';
 import { hasMetVasu, rememberMetVasu, VasuIntro } from './VasuIntro';
+
+/** Kept out of the startup download. A failed load is tried again with the next question. */
+const loadGuide = () => import('./guide');
 
 export function TutorPanel({ system, transport, verifySudo = null, onIntroduced }: {
   /** The first-visit introduction was closed. */
@@ -31,6 +35,7 @@ export function TutorPanel({ system, transport, verifySudo = null, onIntroduced 
   // Without AI, Vasu answers from his offline guide; that conversation is kept apart from the AI one.
   const [offline, setOffline] = useState<Entry[]>([]);
   const entries = aiOn ? tutor.entries : offline;
+  const [titles, setTitles] = useState<Record<string, string>>({});
 
   // First-visit guidance is local and available regardless of AI configuration.
   useEffect(() => {
@@ -50,8 +55,15 @@ export function TutorPanel({ system, transport, verifySudo = null, onIntroduced 
 
 
   useEffect(() => {
-    log.current?.lastElementChild?.scrollIntoView?.({ block: 'end' });
-  }, [entries.length, tutor.busy]);
+    const list = log.current;
+    if (!list) return;
+    // An offline answer arrives whole, so show it from its question; an AI one grows, so follow its end.
+    const asked = aiOn ? undefined : [...list.querySelectorAll<HTMLElement>('.tutor-message.user')].at(-1);
+    if (asked) list.scrollTop += asked.getBoundingClientRect().top - list.getBoundingClientRect().top - 8;
+    else list.lastElementChild?.scrollIntoView?.({ block: 'end' });
+  }, [entries.length, tutor.busy, aiOn, open]);
+
+  useEffect(() => { if (open && !aiOn) void loadGuide().catch(() => undefined); }, [open, aiOn]);
 
   // Escape takes back control. Only a real key press counts: Vasu's own key presses are synthetic.
   const { busy, stop } = tutor;
@@ -69,13 +81,19 @@ export function TutorPanel({ system, transport, verifySudo = null, onIntroduced 
       tutor.ask(question);
       return;
     }
-    const context: OfflineContext = {};
+    const apps = await system.apps();
+    setTitles(Object.fromEntries(apps.map(({ id, title }) => [id, title])));
+    const context: GuideContext = { screen: readScreen(), apps };
     if (/\b(quest|adventure|hint|what next|next step)\b/i.test(question)) {
       const result = await system.dispatch<{ lesson: { active?: { lesson: { title: string }; step: { task: string; hints: string[] } } }; progress: { done: Record<string, number> } }>('learn-adventure.status', {});
       if (result.ok) { const active = result.value.lesson.active; if (active) context.adventure = { title: active.lesson.title, ...active.step }; context.adventureComplete = Object.keys(result.value.progress.done).length >= 10; }
     }
-    const answer = offlineAnswer(question, system.commands?.() ?? [], system.tutor().recentEvents(50), context);
-    setOffline((entries) => [...entries.slice(-58), { kind: 'message', role: 'user', text: question }, { kind: 'message', role: 'assistant', text: answer }]);
+    await reply(question, (guide) => guide.guideAnswer(question, system.commands?.() ?? [], system.tutor().recentEvents(50), context));
+  };
+  const reply = async (question: string, find: (guide: typeof import('./guide')) => GuideAnswer | undefined) => {
+    const answer = await loadGuide().then(find).catch(() => undefined)
+      ?? { text: 'I could not load my guide. Check your connection and ask again; if TuxOS was just updated, reload the page.' };
+    setOffline((entries) => [...entries.slice(-58), { kind: 'message', role: 'user', text: question }, { kind: 'message', role: 'assistant', ...answer }]);
   };
 
   return <>
@@ -108,8 +126,8 @@ export function TutorPanel({ system, transport, verifySudo = null, onIntroduced 
           Hi! I&apos;m Vasu. {ai?.available === false
             ? 'My AI features are being rebuilt for a better experience, so for now'
             : `AI is ${ai?.on === false ? 'turned off' : 'not set up yet (it needs your AI provider and key)'}, so`}
-          {' '}I&apos;m answering from my offline guide: ask me what a command does, why your last command failed, or about
-          permissions, sudo and apt.
+          {' '}I&apos;m answering from my offline guide: ask me what a command does, how TuxOS and Linux Lab
+          work, or what an error means. You can paste the message.
           {ai?.available !== false && <>
             {' '}To chat freely and have me use the computer with you, turn AI on in Settings.
             <button type="button" onClick={() => { setOpen(false); void system.openApp('settings'); }}>Open Settings</button>
@@ -119,7 +137,10 @@ export function TutorPanel({ system, transport, verifySudo = null, onIntroduced 
           Hi! I&apos;m Vasu, your Linux teacher. Ask me anything, or ask me to show you how something works.
           I can use this computer too, but you&apos;ll do the learning.
         </li>}
-        {entries.map((entry, index) => <EntryView key={index} entry={entry} />)}
+        {entries.map((entry, index) => <EntryView key={index} entry={entry}
+          onOpen={(app) => void system.openApp(app)}
+          onTopic={({ id, title }) => void reply(title, (guide) => guide.topicAnswer(id))}
+          appTitle={(id) => titles[id]} />)}
         {tutor.busy && <li className="tutor-thinking" role="status">Vasu is thinking…</li>}
       </ol>
       <nav className="tutor-shortcuts" aria-label="Vasu shortcuts">
@@ -134,7 +155,7 @@ export function TutorPanel({ system, transport, verifySudo = null, onIntroduced 
       }}>
         <input
           aria-label="Ask Vasu"
-          placeholder={tutor.busy ? 'Vasu is answering…' : !aiOn ? 'Ask about a command or an error…' : 'Ask about a command, an error, a lesson…'}
+          placeholder={tutor.busy ? 'Vasu is answering…' : !aiOn ? 'Ask about TuxOS, a command or an error…' : 'Ask about a command, an error, a lesson…'}
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
         />
@@ -193,10 +214,17 @@ function VasuCursor({ cursor }: { cursor: CursorState }) {
   </div>;
 }
 
-function EntryView({ entry }: { entry: Entry }) {
+function EntryView({ entry, onOpen, onTopic, appTitle }: {
+  entry: Entry; onOpen(app: string): void; onTopic(topic: { id: string; title: string }): void; appTitle(id: string): string | undefined;
+}) {
   if (entry.kind === 'error') return <li className="tutor-error" role="alert">{entry.text}</li>;
   if (entry.kind === 'tool') return <li className="tutor-tool"><ToolSummary entry={entry} /></li>;
-  return <li className={`tutor-message ${entry.role}`}><Formatted text={entry.text} /></li>;
+  return <li className={`tutor-message ${entry.role}`}><Formatted text={entry.text} />
+    {(entry.app || entry.related?.length) && <span className="tutor-next">
+      {entry.app && appTitle(entry.app) && <button type="button" className="open" onClick={() => onOpen(entry.app!)}>Open {appTitle(entry.app)}</button>}
+      {entry.related?.map((topic) => <button type="button" key={topic.id} onClick={() => onTopic(topic)}>{topic.title}</button>)}
+    </span>}
+  </li>;
 }
 
 /** What the tutor just did, in words a learner understands. Commands show their output like a terminal. */

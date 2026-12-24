@@ -1,6 +1,8 @@
 import type { KernelEvent } from '@tuxos/sdk';
 import { describe, expect, it } from 'vitest';
-import { offlineAnswer, type GuideCommand } from './offline';
+import { guideAnswer, type GuideCommand } from '.';
+
+const offlineAnswer = (...asked: Parameters<typeof guideAnswer>) => guideAnswer(...asked).text;
 
 const commands: GuideCommand[] = [
   { name: 'ls', summary: 'List directory contents', usage: 'ls [-la] [PATH ...]' },

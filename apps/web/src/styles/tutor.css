@@ -842,3 +842,7 @@
 .vasu-bubble { max-height:calc(100dvh - 150px); overflow:auto; }
 .vasu-tour-step { color:var(--muted); font-size:12px; }
 .vasu-tour-skip { background:none; border:0; color:var(--muted); font:inherit; text-decoration:underline; padding:10px 0 0; cursor:pointer; }
+.tutor-next { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
+.tutor-next button { font:inherit; font-size:12px; color:inherit; background:transparent; border:1px solid var(--line); border-radius:12px; padding:4px 10px; cursor:pointer; }
+.tutor-next button:hover, .tutor-next button.open { border-color:currentColor; }
+.tutor-next button.open { font-weight:600; }
