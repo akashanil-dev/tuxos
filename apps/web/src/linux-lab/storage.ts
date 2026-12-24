@@ -1,21 +1,21 @@
-import { decompressState, MIB, validateManifest, type LabManifest } from './protocol';
+import { decompressState, MAX_RAW_BYTES, MAX_SAVE_BYTES, MIB, validateManifest, type LabManifest } from './protocol';
 
 export interface LabSave { user: string; manifest: LabManifest; data: ArrayBuffer; savedAt: number; rawBytes: number }
 const DATABASE = 'tuxos-linux-lab-v1';
-const TOTAL_LIMIT = 256 * MIB;
+const TOTAL_LIMIT = 640 * MIB;
 export function acquireProfileLock(user: string): Promise<() => void> {
   if (!navigator.locks) return Promise.reject(new Error('Linux Lab needs a secure browser with Web Locks support.'));
   return new Promise((resolve, reject) => {
     void navigator.locks.request(`tuxos-linux-lab:${user}`, { ifAvailable: true }, async lock => {
-      if (!lock) { reject(new Error('This Linux workspace is open in another tab. Stop it there first.')); return; }
+      if (!lock) { reject(new Error('This Linux workspace is open in another tab. Close it there first.')); return; }
       await new Promise<void>(unlock => resolve(unlock));
     }).catch(reject);
   });
 }
 export function checkSaveBudget(user: string, bytes: number, existing: Array<{ user: string; bytes: number }>): void {
-  if (bytes > 64 * MIB) throw new Error('Saved session exceeds 64 MiB.');
+  if (bytes > MAX_SAVE_BYTES) throw new Error('Saved session exceeds 160 MiB.');
   if (existing.filter(item => item.user !== user).reduce((sum, item) => sum + item.bytes, bytes) > TOTAL_LIMIT) {
-    throw new Error('Linux Lab saves in this browser have reached the 256 MiB limit. Export and remove an unused profile first.');
+    throw new Error('Linux Lab saves in this browser have reached the 640 MiB limit. Start over in one of them to make room.');
   }
 }
 async function open(): Promise<IDBDatabase> {
@@ -55,7 +55,7 @@ export async function writeSave(save: LabSave): Promise<void> {
         } catch (cause) { problem = cause as Error; tx.abort(); }
       };
       tx.oncomplete = () => resolve();
-      tx.onabort = tx.onerror = () => reject(problem ?? tx.error ?? new Error('Could not save locally. The previous save has been kept.'));
+      tx.onabort = tx.onerror = () => reject(problem ?? (tx.error?.name === 'QuotaExceededError' ? new Error('This browser has no room left to keep your Linux machine.') : tx.error) ?? new Error('Could not save locally. The previous save has been kept.'));
     });
   } finally { db.close(); }
 }
@@ -76,14 +76,14 @@ export function exportSave(save: LabSave): Blob {
   return new Blob([MAGIC, header, json, save.data], { type: 'application/octet-stream' });
 }
 export async function importSave(file: Blob, user: string): Promise<LabSave> {
-  if (file.size > 64 * MIB + 8192 || file.size < 13) throw new Error('Invalid backup size.');
+  if (file.size > MAX_SAVE_BYTES + 8192 || file.size < 13) throw new Error('Invalid backup size.');
   const header = await file.slice(0, 12).arrayBuffer();
   if (new TextDecoder().decode(header.slice(0, 8)) !== MAGIC) throw new Error('Choose a Linux Lab .tuxlab backup.');
   const size = new DataView(header).getUint32(8);
   if (size > 8000 || 12 + size >= file.size) throw new Error('Invalid backup header.');
   const info = JSON.parse(await file.slice(12, 12 + size).text());
   const manifest = validateManifest(info.manifest);
-  if (!Number.isSafeInteger(info.rawBytes) || info.rawBytes <= 0 || info.rawBytes > 256 * MIB) throw new Error('Invalid session memory size.');
+  if (!Number.isSafeInteger(info.rawBytes) || info.rawBytes <= 0 || info.rawBytes > MAX_RAW_BYTES) throw new Error('Invalid session memory size.');
   const data = await file.slice(12 + size).arrayBuffer();
   const raw = await decompressState(data);
   if (raw.byteLength !== info.rawBytes || raw.byteLength < 16) throw new Error('Invalid Linux session size.');

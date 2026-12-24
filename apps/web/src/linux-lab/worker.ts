@@ -2,17 +2,96 @@ import { V86 } from 'v86';
 import wasmUrl from 'v86/build/v86.wasm?url';
 import { fixSymlinkSizes } from './filesystem';
 import { connectPackages, NETWORK_CARD, NETWORK_CMDLINE, packageStore } from './network';
-import { decompressState, isTerminalReply, isShellPrompt, isPasswordSetupPrompt, terminalBytes, MAX_RAW_BYTES, MIB, validateManifest, type WorkerInput, type WorkerOutput, type LabManifest } from './protocol';
+import { decompressState, isTerminalReply, isShellPrompt, isPasswordSetupPrompt, promptUser, terminalBytes, MAX_RAW_BYTES, MAX_SAVE_BYTES, MIB, validateManifest, type WorkerInput, type WorkerOutput, type LabManifest, type TerminalSize } from './protocol';
+import { writeSave } from './storage';
 
 // The guest reads the immutable hosted filesystem and, in images made for it, Debian packages through our own
 // server (network.ts). It cannot contact any other address. Older images and saves have no network card at all.
 const send = (message: WorkerOutput, transfer: Transferable[] = []) => globalThis.postMessage(message, { transfer });
 let vm: V86 | undefined, started = false, atPrompt = false, saving = false;
-let pending: number[] = [], tail = '', flushTimer: ReturnType<typeof setTimeout> | undefined;
+let pending: number[] = [], tail = '', shellUser: string | undefined, flushTimer: ReturnType<typeof setTimeout> | undefined;
+/** The size the window wants, and the one Linux has been told. */
+let wanted: TerminalSize = { cols: 80, rows: 24 }, applied = wanted;
+/** Our own housekeeping commands run unseen: their output is kept here, and typing waits until they are done. */
+let hidden: { bytes: number[]; done(bytes: number[]): void } | undefined;
+let held: string[] = [];
+const waiting = new Set<() => void>();
 const flush = () => {
-  flushTimer = undefined;
+  clearTimeout(flushTimer); flushTimer = undefined;
   if (pending.length) { const bytes = new Uint8Array(pending); pending = []; send({ type: 'output', bytes }, [bytes.buffer]); }
 };
+const type = (text: string) => { atPrompt = false; tail = ''; vm!.serial0_send(terminalBytes(text)); };
+function input(text: string) {
+  if (hidden || saving) { held.push(text); return; }
+  if (isTerminalReply(text)) { vm!.serial0_send(text); return; }
+  send({ type: 'prompt', value: false }); type(text);
+}
+function release() { const texts = held; held = []; texts.forEach(input); }
+/** Runs a command at the prompt without showing it. Resolves with its output, which ends with the next prompt. */
+function runHidden(command: string): Promise<number[]> {
+  return new Promise(done => { hidden = { bytes: [], done }; type(` ${command}\r`); });
+}
+/** Keeps our commands out of the visitor's history, also in the shell that reads the first one. */
+const QUIETLY = '[ "$HISTCONTROL" ] || { HISTCONTROL=ignoreboth; history -d -1; } 2>/dev/null; ';
+async function fitTerminal() {
+  if (!atPrompt || hidden || saving || (wanted.cols === applied.cols && wanted.rows === applied.rows)) return;
+  const size = applied = wanted;
+  await runHidden(`${QUIETLY}stty cols ${size.cols} rows ${size.rows}`);
+  send({ type: 'resized', ...size });
+  release();
+  void fitTerminal();
+}
+function received(byte: number) {
+  tail = (tail + String.fromCharCode(byte)).slice(-250);
+  const prompt = isShellPrompt(tail);
+  if (hidden) {
+    hidden.bytes.push(byte);
+    if (prompt) { const { bytes, done } = hidden; hidden = undefined; atPrompt = true; done(bytes); for (const resume of waiting) resume(); }
+    return;
+  }
+  pending.push(byte);
+  if (!flushTimer) flushTimer = setTimeout(flush, 16);
+  // Leaving a root shell also says “logout”; only leaving the visitor's own ends the session.
+  if (shellUser === 'tux' && /[\r\n]logout\r\n$/.test(tail)) { shellUser = undefined; flush(); send({ type: 'logout' }); }
+  if (!prompt) return;
+  atPrompt = true; shellUser = promptUser(tail);
+  flush(); send({ type: 'prompt', value: true });
+  for (const resume of waiting) resume();
+  void fitTerminal();
+}
+function promptWithin(milliseconds: number): Promise<boolean> {
+  if (atPrompt && !hidden) return Promise.resolve(true);
+  return new Promise(resolve => {
+    const finish = () => { clearTimeout(timer); waiting.delete(finish); resolve(atPrompt); };
+    const timer = setTimeout(finish, milliseconds);
+    waiting.add(finish);
+  });
+}
+/** Ends whatever is running: Ctrl+C, or for programs that ignore it, such as vim and nano, suspending and ending them. */
+async function endProgram(): Promise<boolean> {
+  if (await promptWithin(1500)) return true;
+  for (const keys of ['\x03', '\x1a', '\x14\x1a']) {
+    vm!.serial0_send(keys);
+    if (!await promptWithin(3000)) continue;
+    await runHidden(`${QUIETLY}kill -9 $(jobs -p) 2>/dev/null; wait 2>/dev/null`);
+    return true;
+  }
+  return false;
+}
+async function save(message: Extract<WorkerInput, { type: 'save' }>) {
+  if (!vm || saving) throw new Error('The machine is still busy saving.');
+  if (message.closing ? !await endProgram() : !atPrompt || hidden) throw new Error('A program was still running, so your latest changes were not kept.');
+  saving = true;
+  let raw: ArrayBuffer;
+  // Linux stands still only while its memory is copied, for a fraction of a second. Then it carries on.
+  try { await vm.stop(); raw = await vm.save_state(); } finally { saving = false; if (!message.closing) { await vm.run(); release(); } }
+  if (raw.byteLength > MAX_RAW_BYTES) throw new Error(TOO_BIG);
+  const data = await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer();
+  if (data.byteLength > MAX_SAVE_BYTES) throw new Error(TOO_BIG);
+  await writeSave({ user: message.user, manifest: message.manifest, data, savedAt: Date.now(), rawBytes: raw.byteLength });
+  send({ type: 'saved', request: message.request, bytes: data.byteLength });
+}
+const TOO_BIG = 'Your Linux machine has grown too big to keep. Remove programs you do not need, or your latest changes will be lost when you close it.';
 async function asset(manifest: LabManifest, origin: string, name: string): Promise<ArrayBuffer> {
   const response = await fetch(new URL(manifest.baseUrl + name, origin));
   if (!response.ok) throw new Error(`Linux image file ${name} is unavailable (${response.status}).`);
@@ -67,11 +146,8 @@ async function start(message: Extract<WorkerInput, { type: 'start' }>) {
     disable_keyboard: true, disable_mouse: true, disable_speaker: true, autostart: false,
   });
   vm.add_listener('serial0-output-byte', byte => {
-    pending.push(byte);
-    tail = (tail + String.fromCharCode(byte)).slice(-250);
-    if (waitingForSetup && isPasswordSetupPrompt(tail)) { waitingForSetup = false; send({ type: 'password-setup' }); }
-    if (isShellPrompt(tail)) { atPrompt = true; send({ type: 'prompt', value: true }); }
-    if (!flushTimer) flushTimer = setTimeout(flush, 16);
+    received(byte);
+    if (waitingForSetup && isPasswordSetupPrompt(tail)) { waitingForSetup = false; flush(); send({ type: 'password-setup' }); }
   });
   await new Promise<void>((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error('The Linux runtime took too long to initialize. Stop it and try again.')), 30_000);
@@ -81,35 +157,27 @@ async function start(message: Extract<WorkerInput, { type: 'start' }>) {
   URL.revokeObjectURL(treeUrl);
   fixSymlinkSizes(vm);
   if (manifest.network) connectPackages(vm, { catalogue: name => asset(manifest, message.origin, name), store: packageStore(message.origin) });
-  if (state) { await vm.restore_state(state); atPrompt = true; }
+  if (state) await vm.restore_state(state);
   await vm.run();
   send({ type: 'ready' });
-  if (ready) {
-    // The machine was saved when the image was built, so set its clock before handing it over.
-    atPrompt = false; tail = '';
-    vm.serial0_send(` sudo date -s @${Math.floor(Date.now() / 1000)} >/dev/null; clear\r`);
-  } else if (state) { send({ type: 'prompt', value: true }); vm.serial0_send('\r'); }
+  if (!state) return;
+  // The machine was saved earlier, perhaps when the image was built, so set its clock and size before handing it over.
+  applied = wanted;
+  const output = await runHidden(`${QUIETLY}sudo -n date -s @${Math.floor(Date.now() / 1000)} >/dev/null 2>&1; stty cols ${applied.cols} rows ${applied.rows}`);
+  shellUser = promptUser(tail);
+  send({ type: 'resized', ...applied });
+  const bytes = new Uint8Array(output.slice(output.lastIndexOf(10) + 1));
+  send({ type: 'output', bytes }, [bytes.buffer]);
+  send({ type: 'prompt', value: true });
+  release(); void fitTerminal();
 }
 globalThis.onmessage = async (event: MessageEvent<WorkerInput>) => {
   const message = event.data;
   try {
-    if (message.type === 'start') await start(message);
-    else if (message.type === 'input') {
-      if (!vm || saving) return;
-      if (!isTerminalReply(message.text)) { atPrompt = false; tail = ''; send({ type: 'prompt', value: false }); }
-      vm.serial0_send(terminalBytes(message.text));
-    } else {
-      if (!vm || saving || !atPrompt) throw new Error('Finish the current command and return to the shell prompt before saving.');
-      saving = true;
-      try {
-        await vm.stop();
-        const raw = await vm.save_state();
-        if (raw.byteLength > MAX_RAW_BYTES) throw new Error('The session exceeds its memory budget. Remove unneeded files before saving.');
-        const data = await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer();
-        if (data.byteLength > 64 * MIB) throw new Error('This session exceeds the 64 MiB save limit. The previous save is still safe.');
-        send({ type: 'saved', request: message.request, data, rawBytes: raw.byteLength }, [data]);
-      } finally { saving = false; await vm.run(); }
-    }
+    if (message.type === 'start') { wanted = message.size; await start(message); }
+    else if (message.type === 'resize') { wanted = { cols: message.cols, rows: message.rows }; await fitTerminal(); }
+    else if (message.type === 'save') await save(message);
+    else if (vm) input(message.text);
   } catch (error) { send({ type: 'error', message: error instanceof Error ? error.message : String(error), request: message.type === 'save' ? message.request : undefined }); }
 };
 globalThis.addEventListener('unhandledrejection', event => { event.preventDefault(); send({ type: 'error', message: 'Linux runtime failed: ' + String(event.reason) }); });

@@ -18,87 +18,100 @@ async function openLab(page, fresh = false) {
   return page.locator('.linux-lab');
 }
 async function ready(lab, timeout = 180_000) {
-  await expect(lab.getByRole('button', { name: 'Install tree', exact: true })).toBeEnabled({ timeout });
+  await expect(lab).toHaveAttribute('data-state', 'ready', { timeout });
   await expect(lab.getByRole('alert')).toHaveCount(0);
 }
 async function command(page, lab, text) {
   await typeLine(page, lab, text);
-  await ready(lab);
+  await expect(lab).toHaveAttribute('data-state', 'ready', { timeout: 180_000 });
 }
-test('real browser worker installs, saves, resumes, exports and protects a profile across tabs', async ({ page, context }, testInfo) => {
+async function install(lab, name, timeout) {
+  await lab.getByRole('button', { name: /^Programs/ }).click();
+  await lab.getByRole('button', { name: `Install ${name}`, exact: true }).click();
+  await expect(lab).toHaveAttribute('data-state', 'busy'); await ready(lab, timeout);
+}
+const closeWindow = async (page, lab) => { await page.getByRole('button', { name: 'Close Linux Lab', exact: true }).click(); await expect(lab).toHaveCount(0, { timeout: 3000 }); };
+const reopen = async page => { const search = page.getByLabel('Search applications'); await page.getByRole('button', { name: 'Application Launcher', exact: true }).click(); await search.fill('Linux Lab'); await search.press('Enter'); };
+const screen = lab => lab.locator('.xterm-accessibility-tree');
+
+test('opens, works and closes like a terminal, and keeps the machine by itself', async ({ page, context }, testInfo) => {
   // Exercise the guest flow without relying on a signed-in account or live API.
   await context.route('**/api/**', route => route.fulfill({ status: 503, contentType: 'application/json', body: '{}' }));
-  const errors = [];
+  const errors = [], dialogs = [];
   page.on('pageerror', error => errors.push(error.message));
-  page.on('dialog', dialog => dialog.accept());
+  page.on('dialog', dialog => { dialogs.push(dialog.message()); void dialog.accept(); });
   const lab = await openLab(page, true);
-  // Merely starting a fresh VM should not claim there is unsaved user work.
-  const unloadProtected = () => page.evaluate(() => {
-    const event = new Event('beforeunload', { cancelable: true });
-    window.dispatchEvent(event); return event.defaultPrevented;
-  });
-  expect(await unloadProtected()).toBe(false);
-  // The prepared machine opens by itself, without asking for a password.
   await ready(lab, 60_000);
-  await command(page, lab, 'id -un; sudo -n id -un; date +year-%Y');
-  await expect(lab.locator('.xterm-accessibility-tree')).toContainText('tux');
-  await expect(lab.locator('.xterm-accessibility-tree')).toContainText('root');
-  await expect(lab.locator('.xterm-accessibility-tree')).toContainText(`year-${new Date().getFullYear()}`);
-  await lab.getByRole('button', { name: 'Install tree', exact: true }).click(); await ready(lab);
-  await lab.getByRole('button', { name: 'Install nano', exact: true }).click(); await ready(lab);
-  await command(page, lab, 'tree --version; echo browser-proof > /home/tux/browser.txt');
-  await expect(lab.locator('.xterm-accessibility-tree')).toContainText('tree v');
-  expect(await unloadProtected()).toBe(true);
-  await lab.getByRole('button', { name: 'Save session', exact: true }).click();
-  await expect(lab.getByRole('status')).toContainText(/Saved .* on this device/, { timeout: 65_000 });
-  expect(await unloadProtected()).toBe(false);
-  await lab.getByRole('button', { name: 'Stop Linux' }).click();
-  await lab.getByRole('button', { name: 'Resume Linux' }).click(); await ready(lab);
-  await command(page, lab, 'cat /home/tux/browser.txt');
-  await expect(lab.locator('.xterm-accessibility-tree')).toContainText('browser-proof');
-  await command(page, lab, 'sudo apt remove -y nano; test ! -e /usr/bin/nano && echo nano-removed');
-  await expect(lab.locator('.xterm-accessibility-tree')).toContainText('nano-removed');
+  await page.screenshot({ path: testInfo.outputPath('opened.png') });
+  await command(page, lab, 'id -un; sudo -n id -un; date +year-%Y; stty size; history');
+  await expect(screen(lab)).toContainText(`year-${new Date().getFullYear()}`);
+  await expect(screen(lab)).toContainText('root');
+  await expect(screen(lab)).not.toContainText('HISTCONTROL');
+  const columns = Number((await screen(lab).innerText()).match(/\n\d+ (\d+)\n/)[1]);
+  expect(columns).toBeGreaterThan(90);
+  // Linux follows the window's size, without showing how.
+  await page.getByRole('button', { name: 'Maximize Linux Lab', exact: true }).click(); await page.waitForTimeout(1500);
+  await command(page, lab, 'clear; stty size');
+  await expect.poll(async () => Number((await screen(lab).innerText()).match(/(?:^|\n)\d+ (\d+)\n/)?.[1])).toBeGreaterThan(columns + 10);
+  await install(lab, 'tree');
+
+  // Closed right after a command, while a program runs, and inside an editor: no questions, nothing lost.
+  await command(page, lab, 'echo first > one.txt');
+  await closeWindow(page, lab); await reopen(page); await ready(lab, 60_000);
+  await command(page, lab, 'cat one.txt; tree --version; echo second > two.txt'); await expect(screen(lab)).toContainText('first'); await expect(screen(lab)).toContainText('tree v');
+  await typeLine(page, lab, 'sleep 500'); await expect(lab).toHaveAttribute('data-state', 'busy');
+  await closeWindow(page, lab); await reopen(page); await ready(lab, 60_000);
+  await install(lab, 'nano');
+  await command(page, lab, 'cat two.txt; echo third > three.txt'); await expect(screen(lab)).toContainText('second');
+  await typeLine(page, lab, 'nano one.txt'); await expect(screen(lab)).toContainText('GNU nano');
+  await closeWindow(page, lab); await reopen(page); await ready(lab, 60_000);
+  await command(page, lab, 'cat three.txt'); await expect(screen(lab)).toContainText('third');
+  // A reload keeps what was saved in the background.
+  await command(page, lab, 'echo fourth > four.txt'); await page.waitForTimeout(24_000);
+  await page.reload(); await ready(lab, 60_000);
+  await command(page, lab, 'cat four.txt'); await expect(screen(lab)).toContainText('fourth');
 
   const other = await context.newPage(); const otherLab = await openLab(other);
   await expect(otherLab.getByRole('alert')).toContainText('another tab');
-  await otherLab.getByText('Storage and backups', { exact: true }).click();
-  await otherLab.getByRole('button', { name: 'Delete local save' }).click();
-  await expect(otherLab.getByRole('alert')).toContainText('another tab');
   await other.close();
 
-  await lab.getByText('Storage and backups', { exact: true }).click();
+  // A copy, a fresh machine, and the copy again. These replace the machine, so they ask inside the window.
+  const options = lab.getByRole('button', { name: 'Machine options' });
+  await options.click();
   const download = page.waitForEvent('download');
-  await lab.getByRole('button', { name: 'Download last save' }).click();
+  await lab.getByRole('button', { name: /Download a copy/ }).click();
   const backup = await download;
   expect(backup.suggestedFilename()).toMatch(/\.tuxlab$/);
-  await lab.getByRole('button', { name: 'Stop Linux' }).click();
-  await lab.getByRole('button', { name: 'Delete local save' }).click();
-  await expect(lab.getByRole('button', { name: 'Start Linux', exact: true })).toBeEnabled();
-  await lab.locator('input[type=file]').setInputFiles(await backup.path());
-  await expect(lab.getByRole('status')).toContainText('Backup imported', { timeout: 30_000 });
-  await lab.getByRole('button', { name: 'Resume Linux' }).click(); await ready(lab);
-  await command(page, lab, 'cat /home/tux/browser.txt; dpkg -s tree');
-  await expect(lab.locator('.xterm-accessibility-tree')).toContainText('browser-proof');
-  await command(page, lab, 'sudo id -un');
-  await expect(lab.locator('.xterm-accessibility-tree')).toContainText('root');
-  await page.screenshot({ path: testInfo.outputPath('linux-lab.png') });
-  page.removeAllListeners('dialog');
-  page.once('dialog', dialog => dialog.dismiss());
-  await page.getByRole('button', { name: 'Close Linux Lab', exact: true }).click();
-  await expect(lab).toBeVisible();
-  page.once('dialog', dialog => dialog.accept());
-  await page.getByRole('button', { name: 'Close Linux Lab', exact: true }).click();
-  await expect(lab).toHaveCount(0);
-  expect(errors).toEqual([]);
+  await options.click(); await lab.getByRole('button', { name: /Start over/ }).click();
+  await lab.getByRole('alertdialog').getByRole('button', { name: 'Start over' }).click();
+  await expect(lab).toHaveAttribute('data-state', 'starting'); await ready(lab, 60_000);
+  await command(page, lab, 'ls; echo fresh-$?'); await expect(screen(lab)).toContainText('fresh-0'); await expect(screen(lab)).not.toContainText('one.txt');
+  await options.click(); await lab.locator('input[type=file]').setInputFiles(await backup.path());
+  await lab.getByRole('button', { name: 'Replace' }).click();
+  await expect(lab).toHaveAttribute('data-state', 'starting'); await ready(lab, 60_000);
+  await command(page, lab, 'cat four.txt'); await expect(screen(lab)).toContainText('fourth');
+
+  // Leaving a root shell stays; leaving your own closes the window.
+  await command(page, lab, 'sudo -i'); await expect(screen(lab)).toContainText('root@linux-lab');
+  await command(page, lab, 'exit'); await expect(lab).toBeVisible();
+  await typeLine(page, lab, 'exit'); await expect(lab).toHaveCount(0, { timeout: 10_000 });
+  expect(dialogs).toEqual([]); expect(errors).toEqual([]);
+});
+test('keeps a machine with git installed', async ({ page, context }) => {
+  await context.route('**/api/**', route => route.fulfill({ status: 503, contentType: 'application/json', body: '{}' }));
+  const lab = await openLab(page, true); await ready(lab, 60_000);
+  await install(lab, 'git', 420_000);
+  await closeWindow(page, lab); await reopen(page); await ready(lab, 90_000);
+  await command(page, lab, 'git --version'); await expect(screen(lab)).toContainText('git version 2');
 });
 test('boots Linux and asks for a password when the prepared machine cannot be downloaded', async ({ page, context }) => {
   await context.route('**/api/**', route => route.fulfill({ status: 503, contentType: 'application/json', body: '{}' }));
   await context.route('**/ready-*.bin', route => route.fulfill({ status: 404, body: '' }));
   const lab = await openLab(page, true);
-  await expect(lab.getByRole('status')).toContainText('Set your separate Linux password', { timeout: 95_000 });
+  await expect(lab.getByRole('status')).toContainText('Choose a separate Linux password', { timeout: 95_000 });
   await typeLine(page, lab, password);
   await expect(lab.locator('.xterm-accessibility-tree')).toContainText(/Retype new password:\s*$/);
-  await typeLine(page, lab, password); await ready(lab);
+  await typeLine(page, lab, password); await expect(screen(lab)).toContainText('tux@linux-lab:~$', { timeout: 60_000 }); await ready(lab);
   await expect(lab.locator('.xterm-accessibility-tree')).not.toContainText(password);
   await typeLine(page, lab, 'sudo id -un'); await passwordPrompt(lab);
   await typeLine(page, lab, 'Wrong-browser-password!');

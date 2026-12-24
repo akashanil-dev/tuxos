@@ -1,7 +1,7 @@
 # Linux Lab: real packages with bounded shared storage
 
 Open **Linux Lab** from the desktop. It starts by itself. The lab runs an actual
-Debian 12 i386 userspace on a real Linux machine through v86 in a browser worker. Package buttons execute
+Debian 12 i386 userspace on a real Linux machine through v86 in a browser worker. The **Programs** menu runs
 `sudo apt install NAME`; `sudo apt remove NAME` removes packages. The teaching terminal still uses
 its existing apt simulation. Linux Lab has a separate filesystem and terminal.
 
@@ -87,9 +87,9 @@ files must be replaced atomically, never edited in place.
 | 128 MiB immutable filesystem objects per image | Image build rejects larger exports |
 | 256 MiB entire hosted Linux store, including retained versions | Build and deploy publisher reject growth before publishing |
 | 128 MiB guest RAM | v86 runtime configuration |
-| 256 MiB uncompressed session | Save and bounded restore validation |
-| 64 MiB compressed save per local profile | Save/import validation |
-| 256 MiB all profiles' saves in this browser | Atomic IndexedDB transaction |
+| 512 MiB uncompressed session | Save and bounded restore validation |
+| 160 MiB compressed save per local profile | Save/import validation |
+| 640 MiB all profiles' saves in this browser | Atomic IndexedDB transaction |
 
 The guest RAM setting is not total browser memory usage: emulation, filesystem
 caches and snapshot compression need more. Save limits are not a live filesystem
@@ -97,10 +97,16 @@ quota; a program can create data that makes its session too large to save.
 
 ## Private state and recovery
 
-**Save session** is explicit and available at the shell prompt. It saves a compressed
-v86 snapshot, including CPU/RAM, cached filesystem data and file changes. These are
-full machine snapshots, not minimal filesystem deltas. No Linux session data is
-sent to the TuxOS account API or included in its existing 4 MiB account save.
+The machine is kept by itself: a few seconds after a command finishes (at most every 20 seconds, less often for a
+big machine), when the page is hidden, and when the window closes. Closing never asks. The window goes at once and
+the worker finishes in the background, first ending a program that is still running, as closing a terminal does.
+Opening the Lab again waits for that. If the latest changes could not be kept, the Lab says so when it next opens;
+a program that cannot be ended or a machine over the limit are the known cases. Reloading or closing the whole tab
+can lose the last few seconds. `exit` closes the window.
+
+A save is a compressed v86 snapshot, including CPU/RAM, cached filesystem data and file changes. Linux pauses for
+about 0.2 seconds while its memory is copied; compression follows while it runs. A fresh machine takes about 25 MiB, one with git 78, one
+with every bundled program 96. No Linux session data is sent to the TuxOS account API or included in its 4 MiB save.
 
 IndexedDB stores sessions by TuxOS profile name on this browser origin. These are
 local profiles, not a security boundary between people sharing one browser profile.
@@ -108,10 +114,11 @@ Use separate browser profiles for private devices/accounts. Other TuxOS users on
 other devices cannot access these local saves through the server.
 
 Web Locks prevent a second tab from running, importing or deleting the same profile
-while it is open. Failed writes retain the previous save. Closing with changes asks
-before discarding them. Browser storage can be cleared or evicted; **Download last
-save** exports a `.tuxlab` backup, and **Import backup** restores it into the current
-profile. **Keep browser storage** requests browser persistence where supported.
+while it is open. Failed writes retain the previous save. Browser storage can be cleared or evicted: **Download a
+copy** in the ⋯ menu exports a `.tuxlab` backup, **Use a copy…** restores one and **Start over** deletes the machine.
+
+The terminal follows the window's size: Linux is told at the next prompt with a hidden `stty`, because a serial line
+has no resize signal. A full-screen program keeps the size it started with.
 
 Snapshots pin the image and runtime version. Keep referenced image directories and
 objects available. A runtime upgrade needs an explicit migration/export strategy;

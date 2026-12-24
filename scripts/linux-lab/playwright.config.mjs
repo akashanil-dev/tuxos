@@ -1,6 +1,6 @@
 import { defineConfig } from '@playwright/test';
 export default defineConfig({
-  testDir: '.', testMatch: 'browser.e2e.mjs', workers: 1, timeout: 600_000,
+  testDir: '.', testMatch: '*.e2e.mjs', workers: 1, timeout: 600_000,
   expect: { timeout: 15_000 },
   use: {
     baseURL: 'http://127.0.0.1:5186', viewport: { width: 1440, height: 1000 },

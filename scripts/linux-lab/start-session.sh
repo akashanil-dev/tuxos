@@ -7,6 +7,6 @@ if [ ! -f /var/lib/tuxos/password-set ]; then
         printf '\nPassword setup was not completed. Please try again.\n'
     done
     touch /var/lib/tuxos/password-set
-    printf '\nPassword set. Use Save session to keep it with your workspace.\n'
+    printf '\nPassword set. It is kept with your machine.\n'
 fi
 exec /sbin/runuser --login tux

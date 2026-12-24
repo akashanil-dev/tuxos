@@ -16,7 +16,7 @@ printf '\033[2J\033[HWelcome to TuxOS Linux Lab\n\n'
 printf 'Real Debian Linux / i386. Packages come from Debian.\n'
 printf 'Use your local Linux password for sudo. Typed passwords are hidden.\n'
 printf 'Try: sudo apt install nano cmatrix tree jq git python3 cowsay lolcat neofetch\n'
-printf 'Your files and installations belong to this browser. Use Save session.\n\n'
+printf 'Your files and installations belong to this browser. They are kept by themselves.\n\n'
 while true; do
     setsid -c /sbin/tuxos-session < /dev/ttyS0 > /dev/ttyS0 2>&1
 done

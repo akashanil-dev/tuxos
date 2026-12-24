@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { IDBFactory } from 'fake-indexeddb';
 import { gzipSync } from 'node:zlib';
 import { acquireProfileLock, checkSaveBudget, deleteSave, exportSave, importSave, readSave, writeSave, type LabSave } from './storage';
-import { ASSETS, decompressState, isTerminalReply, isShellPrompt, isPasswordSetupPrompt, terminalBytes, MIB, RUNTIME, validateManifest, type LabManifest } from './protocol';
+import { ASSETS, decompressState, isTerminalReply, isShellPrompt, isPasswordSetupPrompt, promptUser, terminalBytes, MIB, RUNTIME, validateManifest, type LabManifest } from './protocol';
 
 const id = 'debian-12-' + 'a'.repeat(20);
 const manifest: LabManifest = { schema: 1, id, runtime: RUNTIME, memoryMiB: 128, maxSaveMiB: 64, baseUrl: `/linux-lab/${id}/`, objectsUrl: '/linux-lab/objects/', assets: Object.fromEntries(ASSETS.map(name => [name, { bytes: 123, sha256: 'b'.repeat(64) }])) };
@@ -41,13 +41,13 @@ describe('Linux Lab private saves', () => {
     await expect(importSave(new Blob(['not a backup at all']), 'ada')).rejects.toThrow(/backup/);
   });
   it('counts replacement saves once and enforces individual and aggregate budgets', () => {
-    const existing = ['ada', 'grace', 'alan', 'linus'].map(user => ({ user, bytes: 64 * MIB }));
-    expect(() => checkSaveBudget('ada', 64 * MIB, existing)).not.toThrow();
-    expect(() => checkSaveBudget('new', 1, existing)).toThrow(/256 MiB/);
-    expect(() => checkSaveBudget('ada', 64 * MIB + 1, [])).toThrow(/64 MiB/);
+    const existing = ['ada', 'grace', 'alan', 'linus'].map(user => ({ user, bytes: 160 * MIB }));
+    expect(() => checkSaveBudget('ada', 160 * MIB, existing)).not.toThrow();
+    expect(() => checkSaveBudget('new', 1, existing)).toThrow(/640 MiB/);
+    expect(() => checkSaveBudget('ada', 160 * MIB + 1, [])).toThrow(/160 MiB/);
   });
   it('bounds decompression before loading a VM', async () => {
-    await expect(decompressState(new ArrayBuffer(64 * MIB + 1))).rejects.toThrow(/64 MiB/);
+    await expect(decompressState(new ArrayBuffer(160 * MIB + 1))).rejects.toThrow(/160 MiB/);
     await expect(decompressState(new ArrayBuffer(8))).rejects.toThrow();
   });
   it('locks running sessions, imports and deletes by profile across tabs', async () => {
@@ -101,5 +101,9 @@ describe('Linux image protocol', () => {
     expect(isTerminalReply('\x1b[24;12R')).toBe(true);
     expect(isTerminalReply('apt install nano\r')).toBe(false);
     expect(isTerminalReply('\x1b[A')).toBe(false);
+  });
+  it('tells whose shell is waiting, past the control code before the prompt', () => {
+    expect(promptUser('\x1b[?2004htux@linux-lab:~$ ')).toBe('tux');
+    expect(promptUser('\x1b[?2004hroot@linux-lab:~# ')).toBe('root');
   });
 });

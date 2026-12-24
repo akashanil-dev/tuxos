@@ -1,7 +1,10 @@
 export const RUNTIME = '0.5.494+g3d290f2';
 export const MIB = 1024 * 1024;
-export const MAX_RAW_BYTES = 256 * MIB;
+/** The most one machine may take, in memory and compressed. With every bundled program it is about 310 and 96 MiB. */
+export const MAX_RAW_BYTES = 512 * MIB, MAX_SAVE_BYTES = 160 * MIB;
 export const isTerminalReply = (text: string) => /^\x1b\[\d+;\d+R$/.test(text);
+/** Whose shell is waiting, in our images: “tux” or “root”. */
+export const promptUser = (text: string) => /(tux|root)@linux-lab:[^\r\n]*[#$] $/.exec(text)?.[1];
 export const isShellPrompt = (text: string) => /linux-lab:[^\r\n]*[#$] $/.test(text);
 export const isPasswordSetupPrompt = (text: string) => /(?:^|[\r\n])New password: $/.test(text);
 // v86 serial0_send consumes bytes in a JS string, not Unicode code points.
@@ -38,9 +41,12 @@ export function validateManifest(value: unknown): LabManifest {
 /** The image a machine resumed from: it keeps the disk but never asks for a password. */
 export const readyImage = ({ sudoAuth: _password, ready: _ready, ...image }: LabManifest): LabManifest => image;
 export type WorkerInput =
-  | { type: 'start'; manifest: LabManifest; origin: string; state?: ArrayBuffer }
+  | { type: 'start'; manifest: LabManifest; origin: string; state?: ArrayBuffer; size: TerminalSize }
   | { type: 'input'; text: string }
-  | { type: 'save'; request: number };
+  | ({ type: 'resize' } & TerminalSize)
+  /** Keep the machine in this browser. `closing` ends a program that is still running first, as closing a terminal does. */
+  | { type: 'save'; request: number; user: string; manifest: LabManifest; closing: boolean };
+export interface TerminalSize { cols: number; rows: number }
 export type WorkerOutput =
   | { type: 'output'; bytes: Uint8Array }
   | { type: 'ready' }
@@ -50,12 +56,16 @@ export type WorkerOutput =
   | { type: 'cold' }
   | { type: 'password-setup' }
   | { type: 'prompt'; value: boolean }
-  | { type: 'saved'; request: number; data: ArrayBuffer; rawBytes: number }
+  /** Linux now uses this terminal size. */
+  | ({ type: 'resized' } & TerminalSize)
+  /** The visitor left the shell with `exit`. */
+  | { type: 'logout' }
+  | { type: 'saved'; request: number; bytes: number }
   | { type: 'error'; message: string; request?: number };
 
 /** Limit decompression before allocating a complete VM snapshot. */
 export async function decompressState(data: ArrayBuffer): Promise<ArrayBuffer> {
-  if (data.byteLength > 64 * MIB) throw new Error('Saved session exceeds 64 MiB.');
+  if (data.byteLength > MAX_SAVE_BYTES) throw new Error('Saved session exceeds 160 MiB.');
   const reader = new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip')).getReader();
   const chunks: Uint8Array<ArrayBuffer>[] = [];
   let length = 0;

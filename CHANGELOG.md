@@ -4,6 +4,11 @@ Notable changes, newest first. Older entries were written while TuxOS was built 
 the DevDay Exchange Community Hackathon in Kochi; they mention event files (AI_USAGE.md, SUBMISSION.md) that
 have since been removed.
 
+## 2026-12-24 · Linux Lab feels like a terminal
+
+- Opening, using and closing it asks nothing. The machine is kept by itself, also with git installed, and the window
+  is all terminal, with programs and machine options in two small menus. It follows the window's size, and `exit` closes it.
+
 ## 2026-12-24 · Online packages for Linux Lab (local test)
 
 - `sudo apt install` in Linux Lab can fetch nearly 10,000 more Debian packages through one shared store. It is off
