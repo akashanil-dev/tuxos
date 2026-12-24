@@ -32,7 +32,14 @@ RUN cd /opt/tuxos/repo \
     && rm -rf "$GNUPGHOME" \
     && python3 /tmp/catalog.py > /opt/tuxos/catalog.json
 
-FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e
+# The runner blocks the 32-bit audit socket used by useradd. Prepare the
+# guest's account files with native shadow-utils, keeping its password locked.
+FROM --platform=$BUILDPLATFORM debian:bookworm-slim AS account
+COPY --from=pristine /etc/ /guest/etc/
+RUN useradd --prefix /guest --no-create-home --uid 1000 --shell /bin/bash --groups sudo tux
+
+FROM pristine
+COPY --from=account /guest/etc/passwd /guest/etc/shadow /guest/etc/group /guest/etc/gshadow /etc/
 COPY --from=kernel /boot/vmlinuz-virt /boot/vmlinuz-virt
 COPY --from=kernel /boot/initramfs-virt /boot/initramfs-virt
 COPY --from=repository /opt/tuxos /opt/tuxos
@@ -47,7 +54,7 @@ RUN chmod 755 /sbin/tuxos-init /sbin/tuxos-network /sbin/tuxos-session \
     && printf 'path-exclude=/usr/share/locale/*\npath-exclude=/usr/share/man/*\n' > /etc/dpkg/dpkg.cfg.d/90tuxos \
     && rm -rf /usr/share/locale/* /usr/share/man/* /var/lib/apt/lists/* \
     && apt-get update && apt-get install --no-install-recommends -y sudo \
-    && useradd --create-home --uid 1000 --shell /bin/bash --groups sudo tux \
+    && cp -a /etc/skel /home/tux && chown -R tux:tux /home/tux \
     && printf 'Defaults:tux timestamp_timeout=5\ntux ALL=(ALL:ALL) ALL\n' > /etc/sudoers.d/90-tuxos \
     && chmod 0440 /etc/sudoers.d/90-tuxos && visudo -cf /etc/sudoers \
     && mkdir -m 0700 /var/lib/tuxos \

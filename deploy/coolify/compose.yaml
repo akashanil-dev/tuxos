@@ -1,0 +1,42 @@
+services:
+  api:
+    image: ghcr.io/akashanil-dev/tuxos:REVISION
+    restart: unless-stopped
+    cgroup_parent: tuxosapi.slice
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+    environment:
+      SOCKET: /ipc/api.sock
+      DATABASE_PATH: /database/tuxos.db
+      PACKAGE_STORE_PATH: /packages
+      TRUST_PROXY: "1"
+    volumes:
+      - /data/tuxos/ENVIRONMENT/database:/database
+      - /data/tuxos/ENVIRONMENT/packages:/packages
+      - /data/tuxos/ENVIRONMENT/ipc:/ipc
+    healthcheck:
+      test: ["CMD", "node", "health.mjs", "/ipc/api.sock"]
+      interval: 15s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+  web:
+    image: ghcr.io/akashanil-dev/tuxos:REVISION
+    command: ["sh", "web.sh"]
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 768m
+    volumes:
+      - /data/tuxos/ENVIRONMENT/ipc:/ipc:ro
+      - /data/tuxos/ENVIRONMENT/linux-lab:/store/linux-lab
+      - /run/tuxos/ENVIRONMENT:/edge
+    healthcheck:
+      test: ["CMD", "node", "health.mjs", "/edge/web.sock"]
+      interval: 15s
+      timeout: 5s
+      start_period: 60s
+      retries: 3

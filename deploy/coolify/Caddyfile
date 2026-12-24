@@ -1,0 +1,30 @@
+{
+	admin off
+	auto_https off
+	persist_config off
+}
+:8080 {
+	bind unix//edge/web.sock|0660
+	encode zstd gzip
+	handle /api/* {
+		reverse_proxy unix//ipc/api.sock
+	}
+	handle /linux-lab/* {
+		root * /store
+		file_server
+	}
+	handle {
+		root * /app/web
+		try_files {path} /index.html
+		file_server
+	}
+	@immutable path /assets/* /linux-lab/objects/* /linux-lab/alpine-* /linux-lab/debian-*
+	header @immutable Cache-Control "public, max-age=31536000, immutable"
+	@mutable path / /index.html /linux-lab/manifest.json /version.txt
+	header @mutable Cache-Control "no-cache"
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		X-Frame-Options DENY
+	}
+}
