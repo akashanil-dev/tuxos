@@ -138,3 +138,52 @@ jobs:
           push: true
           tags: ghcr.io/akashanil-dev/tuxos:${{ github.sha }}
           labels: org.opencontainers.image.source=https://github.com/akashanil-dev/tuxos
+
+  deploy-coolify:
+    needs: publish
+    if: github.ref == 'refs/heads/main' && vars.TUXOS_AUTODEPLOY == 'true'
+    runs-on: ubuntu-latest
+    environment:
+      name: coolify-production
+      url: https://tuxos.akashanil.dev
+    permissions:
+      contents: read
+      packages: write
+    concurrency:
+      group: tuxos-production
+      cancel-in-progress: false
+    steps:
+      - name: Reject stale builds
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Promote the verified release
+        run: |
+          image=ghcr.io/akashanil-dev/tuxos
+          docker buildx imagetools create --tag "$image:production" "$image:$GITHUB_SHA"
+      - name: Trigger the production service
+        env:
+          TOKEN: ${{ secrets.COOLIFY_DEPLOY_TOKEN }}
+          SERVICE: ${{ vars.COOLIFY_SERVICE_UUID }}
+        run: |
+          curl --fail-with-body --silent --show-error --max-time 60 \
+            -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+            --data "{\"uuid\":\"$SERVICE\"}" https://coolify.akashanil.dev/api/v1/deploy
+      - name: Verify the exact live release
+        run: |
+          origin=https://tuxos.akashanil.dev
+          for attempt in {1..60}; do
+            if [ "$(curl -fsS --max-time 10 "$origin/version.txt?release=$GITHUB_SHA")" = "$GITHUB_SHA" ] &&
+              curl -fsS --max-time 10 "$origin/api/health" | jq -e '.ok == true' &&
+              curl -fsS --max-time 10 "$origin/linux-lab/manifest.json" | jq -e '.network == "packages"' &&
+              curl -fsS --max-time 10 "$origin/" -o /dev/null; then
+              exit 0
+            fi
+            sleep 5
+          done
+          exit 1

@@ -1,0 +1,10 @@
+[Unit]
+Description=Back up TuxOS accounts and validate the snapshot
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /data/tuxos/backup.py
+ProtectSystem=strict
+ReadWritePaths=/data/tuxos/backups /data/tuxos/production/database
+PrivateNetwork=yes
+ProtectHome=yes
+NoNewPrivileges=yes

@@ -1,0 +1,13 @@
+tuxos.akashanil.dev {
+	# Replace CLOUDFLARE_RANGES from Cloudflare's published IPv4 and IPv6 lists.
+	@trusted {
+		remote_ip CLOUDFLARE_RANGES
+		header CF-Connecting-IP *
+	}
+	handle @trusted {
+		reverse_proxy unix//run/tuxos/production/web.sock {
+			header_up -Forwarded
+		}
+	}
+	respond 403
+}
