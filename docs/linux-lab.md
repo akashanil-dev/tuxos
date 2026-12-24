@@ -13,10 +13,37 @@ anything needing a network) get no offer. The list is in `modules/terminal/src/r
 what happens in the Lab. **New terminal** at the top of a Terminal window opens either kind.
 
 The first catalog contains **nano, cmatrix, tree, jq, bash, git, python3, cowsay, lolcat and neofetch**,
-plus their dependencies. Optional tools require installation before use; Bash is part of the Debian base. There is no guest
-network adapter, so this first version installs from its signed, curated offline APT
-repository. It cannot install arbitrary Internet packages or clone remote Git
-repositories. Git works with repositories inside the lab.
+plus their dependencies. Optional tools require installation before use; Bash is part of the Debian base. These come
+with the image and install without any network.
+
+## Online packages
+
+Nearly 10,000 more packages can be installed with the same `sudo apt install NAME`. They are Debian's own files,
+fetched through one store that every lab shares:
+
+1. apt in the guest asks for `http://deb.debian.org/...`. The emulated network card hands web requests to
+   `apps/web/src/linux-lab/network.ts`; nothing else leaves the guest.
+2. The list of packages (`InRelease`, `Packages.gz`) is part of the image. Packages go to `GET /api/packages`
+   (`apps/api/src/packages.ts`), which accepts only Debian 12 i386 package paths.
+3. The first request for a file fetches it from Debian over HTTPS. Later ones, from anyone, get the stored copy.
+   At the size limit (5 GB by default) the files unused for longest are deleted, and fetched again if needed.
+
+The store holds downloads only. Installed programs and files stay in each visitor's own machine, in their browser.
+It is off unless `PACKAGE_STORE_PATH` is set, and `.env.example` lists its limits: total size, requests per minute and
+megabytes per day for each visitor. While it is off or unreachable, the packages in the image still install.
+
+`scripts/linux-lab/online.py` chooses the list. Debian has over 60,000 packages, and reading them all takes the
+emulated processor most of a minute for every apt command. The list keeps terminal programs that fit in the lab, with
+their dependencies, and leaves out ones needing a desktop, sound, services or more memory. It is signed with the
+image's own key; apt then checks every package against the checksum Debian published.
+
+Known limits: it covers Debian's main archive, not its security updates. Debian removes old versions from its servers
+at each point release, so rebuild the image then; until that happens, a replaced package installs only if the store
+still has it. There is no other internet access: `git clone`, `curl` and `pip install` cannot reach any site.
+Machines saved before this feature have no network card and stay offline.
+
+To try it locally, set `PACKAGE_STORE_PATH=data/packages` for the API and run `npm run linux-lab:build`. With the API
+running, `PACKAGE_API=http://localhost:8787 npm run linux-lab:test` includes a real download.
 
 ## The ready-made machine
 
@@ -28,8 +55,8 @@ and falls back to a normal boot if the file is missing or damaged.
 
 You are **tux** (UID 1000) in `/home/tux`. In a ready-made machine `sudo` needs no password: every
 visitor starts from the same snapshot, so a shared password would protect nothing. Plain `apt install`
-and writes under `/root` are still denied without `sudo`. The machine has no network adapter, and root in it
-controls only that machine.
+and writes under `/root` are still denied without `sudo`. The machine reaches nothing but Debian packages, and
+root in it controls only that machine.
 
 The fallback boot still asks you to choose a separate Linux password with Debian's `passwd`, and `sudo`
 then asks for it. Saves made that way, including older ones, keep working. Do not reuse your account

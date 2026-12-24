@@ -12,6 +12,8 @@ export interface LabManifest {
   runtime: string;
   loginUser?: 'tux'; // Absent in older root-only images and saves.
   sudoAuth?: 'password'; // Absent in older passwordless/root-only images.
+  /** Has a network card that reaches Debian packages, and the online catalogue among its assets. */
+  network?: 'packages';
   memoryMiB: 128;
   maxSaveMiB: 64;
   baseUrl: string;
@@ -21,11 +23,12 @@ export interface LabManifest {
   ready?: { name: string; bytes: number; sha256: string; rawBytes: number };
 }
 export const ASSETS = ['fs.json', 'vmlinuz-virt', 'initramfs-virt', 'seabios.bin', 'catalog.json'] as const;
+const NETWORK_ASSETS = ['apt-InRelease', 'apt-Packages.gz'];
 export function validateManifest(value: unknown): LabManifest {
   const m = value as LabManifest;
   if (!m || m.schema !== 1 || !/^(?:debian-12|alpine-3\.22)-[a-f0-9]{20}$/.test(m.id) || m.runtime !== RUNTIME ||
-    (m.loginUser !== undefined && m.loginUser !== 'tux') || (m.sudoAuth !== undefined && (m.sudoAuth !== 'password' || m.loginUser !== 'tux')) || m.memoryMiB !== 128 || m.maxSaveMiB !== 64 || m.baseUrl !== `/linux-lab/${m.id}/` || m.objectsUrl !== '/linux-lab/objects/' || !m.assets ||
-    ASSETS.some(name => !Number.isSafeInteger(m.assets[name]?.bytes) || m.assets[name]!.bytes <= 0 || m.assets[name]!.bytes > 32 * MIB || !/^[a-f0-9]{64}$/.test(m.assets[name]!.sha256))) {
+    (m.loginUser !== undefined && m.loginUser !== 'tux') || (m.sudoAuth !== undefined && (m.sudoAuth !== 'password' || m.loginUser !== 'tux')) || (m.network !== undefined && m.network !== 'packages') || m.memoryMiB !== 128 || m.maxSaveMiB !== 64 || m.baseUrl !== `/linux-lab/${m.id}/` || m.objectsUrl !== '/linux-lab/objects/' || !m.assets ||
+    [...ASSETS, ...(m.network ? NETWORK_ASSETS : [])].some(name => !Number.isSafeInteger(m.assets[name]?.bytes) || m.assets[name]!.bytes <= 0 || m.assets[name]!.bytes > 32 * MIB || !/^[a-f0-9]{64}$/.test(m.assets[name]!.sha256))) {
     throw new Error('This Linux image is missing, incompatible, or has an invalid manifest. Rebuild it with npm run linux-lab:build.');
   }
   if (m.ready !== undefined && (!/^ready-[a-f0-9]{20}\.bin$/.test(m.ready.name) || !Number.isSafeInteger(m.ready.bytes) || m.ready.bytes <= 0 || m.ready.bytes > 64 * MIB ||

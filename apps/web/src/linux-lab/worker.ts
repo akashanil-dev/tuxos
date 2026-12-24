@@ -1,10 +1,11 @@
 import { V86 } from 'v86';
 import wasmUrl from 'v86/build/v86.wasm?url';
 import { fixSymlinkSizes } from './filesystem';
+import { connectPackages, NETWORK_CARD, NETWORK_CMDLINE, packageStore } from './network';
 import { decompressState, isTerminalReply, isShellPrompt, isPasswordSetupPrompt, terminalBytes, MAX_RAW_BYTES, MIB, validateManifest, type WorkerInput, type WorkerOutput, type LabManifest } from './protocol';
 
-// No network adapter is attached. The guest can only read the immutable hosted
-// filesystem and its approved package repository; it cannot contact arbitrary hosts.
+// The guest reads the immutable hosted filesystem and, in images made for it, Debian packages through our own
+// server (network.ts). It cannot contact any other address. Older images and saves have no network card at all.
 const send = (message: WorkerOutput, transfer: Transferable[] = []) => globalThis.postMessage(message, { transfer });
 let vm: V86 | undefined, started = false, atPrompt = false, saving = false;
 let pending: number[] = [], tail = '', flushTimer: ReturnType<typeof setTimeout> | undefined;
@@ -61,7 +62,8 @@ async function start(message: Extract<WorkerInput, { type: 'start' }>) {
     bios: { buffer: bios! }, ...(state ? {} : { bzimage: { buffer: kernel! }, initrd: { buffer: initrd! } }),
     filesystem: { basefs: treeUrl, baseurl: new URL(manifest.objectsUrl, message.origin).href },
     memory_size: manifest.memoryMiB * MIB,
-    cmdline: 'rw root=host9p rootfstype=9p rootflags=trans=virtio,version=9p2000.L console=ttyS0 init=/sbin/tuxos-init quiet',
+    cmdline: 'rw root=host9p rootfstype=9p rootflags=trans=virtio,version=9p2000.L console=ttyS0 init=/sbin/tuxos-init quiet' + (manifest.network ? NETWORK_CMDLINE : ''),
+    ...(manifest.network ? { net_device: NETWORK_CARD } : {}),
     disable_keyboard: true, disable_mouse: true, disable_speaker: true, autostart: false,
   });
   vm.add_listener('serial0-output-byte', byte => {
@@ -78,6 +80,7 @@ async function start(message: Extract<WorkerInput, { type: 'start' }>) {
   });
   URL.revokeObjectURL(treeUrl);
   fixSymlinkSizes(vm);
+  if (manifest.network) connectPackages(vm, { catalogue: name => asset(manifest, message.origin, name), store: packageStore(message.origin) });
   if (state) { await vm.restore_state(state); atPrompt = true; }
   await vm.run();
   send({ type: 'ready' });

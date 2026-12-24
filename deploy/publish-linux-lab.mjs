@@ -33,7 +33,8 @@ export async function publishLinuxLab(source, destination, limitBytes = 256 * 10
         if (name !== `objects/${hash(data)}.bin`) throw new Error(`Invalid Linux object: ${name}`);
       } else if (!name.startsWith(`${manifest.id}/`) || name.slice(manifest.id.length + 1).includes('/')) throw new Error(`Unexpected Linux asset: ${name}`);
     }
-    for (const name of ['fs.json', 'vmlinuz-virt', 'initramfs-virt', 'seabios.bin', 'catalog.json']) {
+    if (manifest.network !== undefined && manifest.network !== 'packages') throw new Error('Invalid Linux image manifest.');
+    for (const name of ['fs.json', 'vmlinuz-virt', 'initramfs-virt', 'seabios.bin', 'catalog.json', ...(manifest.network ? ['apt-InRelease', 'apt-Packages.gz'] : [])]) {
       const bytes = await readFile(join(source, manifest.id, name));
       if (manifest.assets?.[name]?.sha256 !== hash(bytes) || manifest.assets[name].bytes !== bytes.length) throw new Error(`Invalid Linux asset: ${name}`);
     }

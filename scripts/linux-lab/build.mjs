@@ -4,19 +4,24 @@ import { readFile, writeFile, mkdir, cp, rm, rename, mkdtemp, readdir } from 'no
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { CATALOGUE_ASSETS } from '../../apps/web/src/linux-lab/network.ts';
 import { prepareReadyState } from './prepare.mjs';
 import { publishLinuxLab } from '../../deploy/publish-linux-lab.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const destination = resolve(root, 'apps/web/public/linux-lab');
 const temp = await mkdtemp(resolve(tmpdir(), 'tuxos-linux-lab-'));
-let container;
+let container, repository;
 try {
   execFileSync('docker', ['build', '--platform', 'linux/386', '-t', 'tuxos-linux-lab:local', resolve(root, 'scripts/linux-lab')], { stdio: 'inherit' });
   container = execFileSync('docker', ['create', 'tuxos-linux-lab:local'], { encoding: 'utf8' }).trim();
   execFileSync('docker', ['export', '-o', resolve(temp, 'root.tar'), container], { stdio: 'inherit' });
   const bundle = resolve(temp, 'bundle');
   execFileSync('python3', [resolve(root, 'scripts/linux-lab/pack.py'), resolve(temp, 'root.tar'), bundle], { stdio: 'inherit' });
+  // The online catalogue is served beside the image rather than from the guest's own disk.
+  execFileSync('docker', ['build', '--platform', 'linux/386', '--target', 'repository', '-t', 'tuxos-linux-lab:repository', resolve(root, 'scripts/linux-lab')], { stdio: 'inherit' });
+  repository = execFileSync('docker', ['create', 'tuxos-linux-lab:repository'], { encoding: 'utf8' }).trim();
+  for (const [name, asset] of Object.entries(CATALOGUE_ASSETS)) execFileSync('docker', ['cp', `${repository}:/opt/tuxos-online/${name}`, resolve(bundle, asset)]);
   const runtime = JSON.parse(await readFile(resolve(root, 'node_modules/v86/package.json'), 'utf8')).version;
   // Direct Linux boot does not need a VGA BIOS, but the emulator needs SeaBIOS.
   const bios = await fetch('https://raw.githubusercontent.com/copy/v86/3d290f2/bios/seabios.bin');
@@ -29,8 +34,8 @@ try {
   const identity = createHash('sha256').update(runtime);
   for (const name of (await readdir(bundle)).filter(name => name !== 'objects').sort()) identity.update(name + '\0').update(await readFile(resolve(bundle, name)));
   const id = 'debian-12-' + identity.digest('hex').slice(0, 20);
-  const manifest = { schema: 1, id, runtime, loginUser: 'tux', sudoAuth: 'password', memoryMiB: 128, maxSaveMiB: 64, baseUrl: `/linux-lab/${id}/`, objectsUrl: '/linux-lab/objects/', assets: {} };
-  for (const name of ['fs.json', 'vmlinuz-virt', 'initramfs-virt', 'seabios.bin', 'catalog.json']) {
+  const manifest = { schema: 1, id, runtime, loginUser: 'tux', sudoAuth: 'password', network: 'packages', memoryMiB: 128, maxSaveMiB: 64, baseUrl: `/linux-lab/${id}/`, objectsUrl: '/linux-lab/objects/', assets: {} };
+  for (const name of ['fs.json', 'vmlinuz-virt', 'initramfs-virt', 'seabios.bin', 'catalog.json', ...Object.values(CATALOGUE_ASSETS)]) {
     const bytes = await readFile(resolve(bundle, name));
     manifest.assets[name] = { bytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex') };
   }
@@ -43,6 +48,6 @@ try {
   console.log(await publishLinuxLab(publication, destination));
   console.log(`Linux Lab built: ${id}`);
 } finally {
-  if (container) execFileSync('docker', ['rm', container], { stdio: 'ignore' });
+  for (const id of [container, repository]) if (id) execFileSync('docker', ['rm', id], { stdio: 'ignore' });
   await rm(temp, { recursive: true, force: true });
 }

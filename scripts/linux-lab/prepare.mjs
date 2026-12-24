@@ -1,8 +1,9 @@
 // Boots the published image once and stores the running machine, so visitors resume it instead of booting.
 // The prepared machine has no secrets: tux has no password and may use sudo freely, because this disposable
-// VM has no network and its files live only in the visitor's browser.
+// VM can only reach Debian packages and its files live only in the visitor's browser.
 import { fixSymlinkSizes } from '../../apps/web/src/linux-lab/filesystem.ts';
 import { terminalBytes } from '../../apps/web/src/linux-lab/protocol.ts';
+import { connectPackages, NETWORK_CARD, NETWORK_CMDLINE } from '../../apps/web/src/linux-lab/network.ts';
 import { V86 } from 'v86';
 import { createHash, randomBytes } from 'node:crypto';
 import { readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
@@ -22,7 +23,8 @@ export async function prepareReadyState(publicationDir) {
     bios: { url: resolve(base, 'seabios.bin') }, bzimage: { url: resolve(base, 'vmlinuz-virt') }, initrd: { url: resolve(base, 'initramfs-virt') },
     filesystem: { basefs: resolve(base, 'fs.json'), baseurl: resolve(publicationDir, 'objects') + '/' },
     memory_size: manifest.memoryMiB * 1024 * 1024,
-    cmdline: 'rw root=host9p rootfstype=9p rootflags=trans=virtio,version=9p2000.L console=ttyS0 init=/sbin/tuxos-init quiet',
+    cmdline: 'rw root=host9p rootfstype=9p rootflags=trans=virtio,version=9p2000.L console=ttyS0 init=/sbin/tuxos-init quiet' + (manifest.network ? NETWORK_CMDLINE : ''),
+    ...(manifest.network ? { net_device: NETWORK_CARD } : {}),
     disable_keyboard: true, disable_mouse: true, disable_speaker: true, autostart: false,
   });
   const send = text => vm.serial0_send(terminalBytes(text));
@@ -41,6 +43,11 @@ export async function prepareReadyState(publicationDir) {
       vm.add_listener('emulator-ready', () => { clearTimeout(timer); done(); });
     });
     fixSymlinkSizes(vm);
+    // Only the catalogue is needed here: neofetch and cmatrix come from the image itself.
+    if (manifest.network) connectPackages(vm, {
+      catalogue: async name => { const data = await readFile(resolve(base, name)); return data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength); },
+      store: async () => new Response('', { status: 503 }),
+    });
     await vm.run();
     // The image insists on a password at first boot. Use a throwaway one, then remove it.
     const throwaway = randomBytes(18).toString('base64url');
@@ -54,10 +61,13 @@ export async function prepareReadyState(publicationDir) {
     // The guest disk lives in browser memory, so syncing every package file only costs time.
     await run("printf 'force-unsafe-io\\n' > /etc/dpkg/dpkg.cfg.d/91tuxos-fast; printf 'Dpkg::Progress-Fancy \"false\";\\nquiet::NoProgress \"true\";\\n' > /etc/apt/apt.conf.d/91tuxos-fast", asRoot);
     // Two small programs, so there is something to enjoy before installing anything.
+    // Read the online catalogue now, so visitors can install from it without waiting for apt update first.
+    if (manifest.network) { output = ''; send('date -s @' + Math.floor(Date.now() / 1000) + '; apt-get update -o APT::Update::Error-Mode=any && apt-cache show sl htop >/dev/null; echo updated-$?\n'); await waitFor(/updated-\d+[\s\S]*# $/, 400_000);
+      if (!output.includes('updated-0')) throw new Error('The online catalogue does not work:\n' + output); }
     output = ''; send('apt-get install -y neofetch cmatrix; echo installed-$?\n'); await waitFor(/installed-0[\s\S]*# $/, 400_000);
     // Empty caches and blank the freed memory: the snapshot then compresses to a fraction of the size.
     // Leave 14 MiB free while blanking, or the guest runs out of memory.
-    await run('rm -f /root/.bash_history /var/cache/apt/*.bin; sync; echo 3 > /proc/sys/vm/drop_caches; mkdir -p /run/blank; mount -t tmpfs -o size=100m tmpfs /run/blank; dd if=/dev/zero of=/run/blank/zero bs=1M count=$(( $(awk "/MemAvailable/ {print \\$2}" /proc/meminfo) / 1024 - 14 )); umount /run/blank; rmdir /run/blank; sync', asRoot);
+    await run('rm -f /root/.bash_history /var/cache/apt/pkgcache.bin; sync; echo 3 > /proc/sys/vm/drop_caches; mkdir -p /run/blank; mount -t tmpfs -o size=100m tmpfs /run/blank; dd if=/dev/zero of=/run/blank/zero bs=1M count=$(( $(awk "/MemAvailable/ {print \\$2}" /proc/meminfo) / 1024 - 14 )); umount /run/blank; rmdir /run/blank; sync', asRoot);
     await run('exit');
     const check = await run('sudo -n sh -c \'echo ready-$(id -u)\'');
     if (!check.includes('ready-0')) throw new Error('Prepared machine does not allow sudo.');

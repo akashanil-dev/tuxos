@@ -1,5 +1,6 @@
 import { fixSymlinkSizes } from '../../apps/web/src/linux-lab/filesystem.ts';
 import { terminalBytes } from '../../apps/web/src/linux-lab/protocol.ts';
+import { connectPackages, NETWORK_CARD, NETWORK_CMDLINE } from '../../apps/web/src/linux-lab/network.ts';
 import { LAB_COMMANDS, LAB_PACKAGES } from '../../modules/terminal/src/real-linux.ts';
 import { V86 } from 'v86';
 import { readFile } from 'node:fs/promises';
@@ -24,7 +25,8 @@ const options = {
   initrd: { url: resolve(base, 'initramfs-virt') },
   filesystem: { basefs: resolve(base, 'fs.json'), baseurl: resolve(publicDir, manifest.objectsUrl.slice(1)) + '/' },
   memory_size: manifest.memoryMiB * 1024 * 1024,
-  cmdline: 'rw root=host9p rootfstype=9p rootflags=trans=virtio,version=9p2000.L console=ttyS0 init=/sbin/tuxos-init quiet',
+  cmdline: 'rw root=host9p rootfstype=9p rootflags=trans=virtio,version=9p2000.L console=ttyS0 init=/sbin/tuxos-init quiet' + (manifest.network ? NETWORK_CMDLINE : ''),
+  ...(manifest.network ? { net_device: NETWORK_CARD } : {}),
   disable_keyboard: true, disable_mouse: true, disable_speaker: true,
   autostart: false,
 };
@@ -50,6 +52,11 @@ async function create(state) {
     vm.add_listener('emulator-ready', () => { clearTimeout(timeout); resolve(); });
   });
   fixSymlinkSizes(vm);
+  // Everything here must work with the package store down. PACKAGE_API adds a real download at the end.
+  if (manifest.network) connectPackages(vm, {
+    catalogue: async name => { const data = await readFile(resolve(base, name)); return data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength); },
+    store: address => process.env.PACKAGE_API ? fetch(`${process.env.PACKAGE_API}/api/packages?url=${encodeURIComponent(address)}`) : Promise.reject(new Error('offline')),
+  });
   if (state) await vm.restore_state(state);
   await vm.run();
   if (!state) {
@@ -169,6 +176,17 @@ try {
     assert.match((await command('neofetch --stdout')).output, /Debian/);
     assert.equal((await command('sudo apt install -y tree', 180_000)).code, 0);
     assert.match((await command('tree --version')).output, /tree v/);
+    if (manifest.network) {
+      if (process.env.PACKAGE_API) {
+        assert.equal((await command('sudo apt install -y sl', 180_000)).code, 0);
+        assert.equal((await command('test -x /usr/games/sl')).code, 0);
+      } else {
+        const refused = await command('sudo apt install -y sl', 180_000);
+        assert.notEqual(refused.code, 0);
+        assert.match(refused.output, /could not be reached/);
+      }
+      assert.equal((await command('sudo apt update', 180_000)).code, 0);
+    }
   }
 
   await vm.destroy();

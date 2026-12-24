@@ -4,6 +4,11 @@ Notable changes, newest first. Older entries were written while TuxOS was built 
 the DevDay Exchange Community Hackathon in Kochi; they mention event files (AI_USAGE.md, SUBMISSION.md) that
 have since been removed.
 
+## 2026-12-24 · Online packages for Linux Lab (local test)
+
+- `sudo apt install` in Linux Lab can fetch nearly 10,000 more Debian packages through one shared store. It is off
+  unless the server sets `PACKAGE_STORE_PATH`. See `docs/linux-lab.md`.
+
 ## 2026-11-11 · Tuxplore continuation candidate
 
 - Guest-first entry, optional accounts, fast boot/resume and free desktop access separated from course mastery.
