@@ -28,7 +28,7 @@ jobs:
         id: linux-image
         with:
           path: apps/web/public/linux-lab
-          key: linux-lab-v2-${{ hashFiles('scripts/linux-lab/Dockerfile', 'scripts/linux-lab/init.sh', 'scripts/linux-lab/start-session.sh', 'scripts/linux-lab/profile.sh', 'scripts/linux-lab/pack.py', 'scripts/linux-lab/catalog.py', 'scripts/linux-lab/build.mjs', 'scripts/linux-lab/prepare.mjs', 'apps/web/src/linux-lab/filesystem.ts', 'apps/web/src/linux-lab/protocol.ts', 'scripts/linux-lab/THIRD-PARTY.txt', 'deploy/publish-linux-lab.mjs', 'package-lock.json') }}
+          key: linux-lab-v3-${{ hashFiles('scripts/linux-lab/network.pl', 'scripts/linux-lab/online.py', 'apps/web/src/linux-lab/network.ts', 'scripts/linux-lab/Dockerfile', 'scripts/linux-lab/init.sh', 'scripts/linux-lab/start-session.sh', 'scripts/linux-lab/profile.sh', 'scripts/linux-lab/pack.py', 'scripts/linux-lab/catalog.py', 'scripts/linux-lab/build.mjs', 'scripts/linux-lab/prepare.mjs', 'apps/web/src/linux-lab/filesystem.ts', 'apps/web/src/linux-lab/protocol.ts', 'scripts/linux-lab/THIRD-PARTY.txt', 'deploy/publish-linux-lab.mjs', 'package-lock.json') }}
       - run: npm run linux-lab:build
         if: steps.linux-image.outputs.cache-hit != 'true'
       - run: npm run linux-lab:test

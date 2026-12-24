@@ -5,15 +5,16 @@ RUN apk add --no-cache linux-virt && mkinitfs -F 'base virtio 9p' "$(cat /usr/sh
 # What a fresh lab has before any package is installed.
 FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e AS pristine
 
-FROM pristine AS repository
-# Resolve against the pristine runtime, before installing repository-build tools.
-RUN apt-get update && mkdir -p /opt/tuxos/repo \
+# Use native networking and tools, but resolve against the untouched i386 guest.
+FROM --platform=$BUILDPLATFORM debian:bookworm-slim AS repository
+COPY --from=pristine /var/lib/dpkg/status /tmp/status
+RUN apt-get update && apt-get install --no-install-recommends -y apt-utils gnupg python3
+RUN printf 'APT::Architecture "i386";\n#clear APT::Architectures;\nAPT::Architectures { "i386"; };\nDir::State::status "/tmp/status";\n' > /etc/apt/apt.conf.d/99guest \
+    && apt-get -o APT::Update::Error-Mode=any update && mkdir -p /opt/tuxos/repo \
     && apt-get install --download-only --no-install-recommends -y sudo nano cmatrix tree jq git python3 cowsay lolcat neofetch \
     && cp /var/cache/apt/archives/*.deb /opt/tuxos/repo/ \
-    && cd /opt/tuxos/repo && apt-get download bash
-RUN apt-get install --no-install-recommends -y apt-utils gnupg python3
+    && cd /opt/tuxos/repo && apt-get download bash:i386
 COPY catalog.py online.py /tmp/
-COPY --from=pristine /var/lib/dpkg/status /tmp/status
 RUN cd /opt/tuxos/repo \
     && apt-ftparchive packages . > Packages \
     && apt-ftparchive release . > Release \
