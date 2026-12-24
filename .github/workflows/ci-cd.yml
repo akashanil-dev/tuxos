@@ -1,4 +1,4 @@
-# CI on every push and pull request; on main, a passing build is deployed to tuxos.akashanil.dev.
+# Validate every push and pull request. Production is managed by Coolify.
 name: CI/CD
 
 on:
@@ -105,60 +105,3 @@ jobs:
           name: compatible-recovery
           path: recovery.tar.gz
           retention-days: 7
-
-  deploy:
-    name: Deploy to production
-    needs: [check, recovery]
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    runs-on: ubuntu-latest
-    environment:
-      name: production
-      url: https://tuxos.akashanil.dev
-    # One deploy at a time; a newer push waits rather than cancelling one halfway.
-    concurrency:
-      group: production
-      cancel-in-progress: false
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: release
-      - uses: actions/download-artifact@v4
-        with:
-          name: compatible-recovery
-      - name: Set up SSH
-        env:
-          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
-          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
-        run: |
-          install -d -m 700 ~/.ssh
-          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
-          chmod 600 ~/.ssh/deploy_key
-          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
-      - name: Upload and install the release
-        env:
-          HOST: ${{ secrets.DEPLOY_HOST }}
-          RELEASE: ${{ github.sha }}
-        run: |
-          ssh_opts=(-i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes -o BatchMode=yes)
-          scp "${ssh_opts[@]}" release.tar.gz "tuxos-deploy@$HOST:/tmp/tuxos-$RELEASE.tar.gz"
-          scp "${ssh_opts[@]}" recovery.tar.gz "tuxos-deploy@$HOST:/tmp/tuxos-recovery-$RELEASE.tar.gz"
-          ssh "${ssh_opts[@]}" "tuxos-deploy@$HOST" bash -s -- "$RELEASE" <<'REMOTE'
-          set -euo pipefail
-          release="$1"
-          work="$(mktemp -d)"
-          trap 'rm -rf "$work" "/tmp/tuxos-$release.tar.gz" "/tmp/tuxos-recovery-$release.tar.gz"' EXIT
-          mkdir -p "$work/candidate" "$work/recovery"
-          tar -xzf "/tmp/tuxos-$release.tar.gz" -C "$work/candidate"
-          tar -xzf "/tmp/tuxos-recovery-$release.tar.gz" -C "$work/recovery"
-          bash "$work/candidate/deploy/activate.sh" "$release" "$work/recovery" recovery-e80d3a168f802e1a20b47ae5823f741ea439b265
-          REMOTE
-      - name: Check the live site
-        run: |
-          for attempt in 1 2 3 4 5; do
-            if curl -fsS https://tuxos.akashanil.dev/api/health && curl -fsS -o /dev/null https://tuxos.akashanil.dev/; then
-              exit 0
-            fi
-            sleep 5
-          done
-          echo "The site did not answer after the deploy." >&2
-          exit 1
